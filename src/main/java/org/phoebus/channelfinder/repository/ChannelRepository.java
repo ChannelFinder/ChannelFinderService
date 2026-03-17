@@ -61,7 +61,6 @@ import org.phoebus.channelfinder.entity.SearchResult;
 import org.phoebus.channelfinder.entity.Tag;
 import org.phoebus.channelfinder.exceptions.ChannelValidationException;
 import org.phoebus.channelfinder.exceptions.RepositoryException;
-import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.repository.CrudRepository;
 import org.springframework.stereotype.Repository;
@@ -85,7 +84,7 @@ public class ChannelRepository implements CrudRepository<Channel, String> {
 
   public ChannelRepository(
       ElasticConfig esService,
-      @Qualifier("indexClient") ElasticsearchClient client,
+      ElasticsearchClient client,
       LegacyApiProperties legacyApiProperties) {
     this.esService = esService;
     this.client = client;
