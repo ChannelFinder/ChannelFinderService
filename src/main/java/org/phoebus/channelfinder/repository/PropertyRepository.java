@@ -356,14 +356,17 @@ public class PropertyRepository implements CrudRepository<Property, String> {
    * }</pre>
    *
    * @param propertyName property name, matched case-insensitively
-   * @param size maximum number of values to return
+   * @param size page size, or {@code null} for {@code elasticsearch.query.size}; values above
+   *     {@code elasticsearch.query.size} are capped to it
    * @param after last value of the previous page, or {@code null} for the first page
-   * @return the values on the page; fewer than {@code size} means this is the last page
+   * @return the values on the page; fewer than the page size means this is the last page
    */
-  public List<String> findPropertyValues(String propertyName, int size, String after) {
+  public List<String> findPropertyValues(String propertyName, Integer size, String after) {
+    int maxSize = esService.getES_QUERY_SIZE();
+    int pageSize = size == null ? maxSize : Math.min(size, maxSize);
     CompositeAggregation.Builder composite =
         new CompositeAggregation.Builder()
-            .size(size)
+            .size(pageSize)
             .sources(
                 Map.of(
                     "value",
