@@ -1,11 +1,13 @@
 package org.phoebus.channelfinder.web.v0.api;
 
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.ArraySchema;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import java.util.List;
 import org.phoebus.channelfinder.web.v0.dto.PropertyDto;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -59,6 +61,48 @@ public interface IProperty {
   PropertyDto read(
       @PathVariable("propertyName") String propertyName,
       @RequestParam(value = "withChannels", defaultValue = "true") boolean withChannels);
+
+  // TODO: consider returning {value, count} objects; the channel count per value is available from
+  // the same query (the bucket doc_count)
+  @Operation(
+      summary = "List property values",
+      description =
+          "Retrieve the distinct values the property has across all channels, sorted"
+              + " ascending. To get the next page, pass the last value of this page as 'after'. A"
+              + " page with fewer values than the page size is the last page.",
+      operationId = "listPropertyValues",
+      tags = {"Property"})
+  @ApiResponses(
+      value = {
+        @ApiResponse(
+            responseCode = "200",
+            description = "Property values",
+            content =
+                @Content(array = @ArraySchema(schema = @Schema(implementation = String.class)))),
+        @ApiResponse(
+            responseCode = "400",
+            description = "Invalid size",
+            content = @Content(schema = @Schema(implementation = ResponseStatusException.class))),
+        @ApiResponse(
+            responseCode = "404",
+            description = "Property not found",
+            content = @Content(schema = @Schema(implementation = ResponseStatusException.class))),
+        @ApiResponse(
+            responseCode = "500",
+            description = "Error while listing property values",
+            content = @Content(schema = @Schema(implementation = ResponseStatusException.class)))
+      })
+  @GetMapping("/{propertyName}/values")
+  List<String> listValues(
+      @PathVariable("propertyName") String propertyName,
+      @Parameter(
+              description =
+                  "Page size, at least 1. Defaults to and is capped at elasticsearch.query.size")
+          @RequestParam(value = "size", required = false)
+          Integer size,
+      @Parameter(description = "Last value of the previous page; omit for the first page")
+          @RequestParam(value = "after", required = false)
+          String after);
 
   @Operation(
       summary = "Create or update a property",
