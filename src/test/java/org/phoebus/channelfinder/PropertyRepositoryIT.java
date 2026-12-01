@@ -257,64 +257,6 @@ class PropertyRepositoryIT extends ElasticsearchTestBase {
     Assertions.assertTrue(chans.isEmpty(), "Failed to remove property from channel");
   }
 
-  /** index channels with values b, a, b, c for the test property, and z for another property */
-  private void indexChannelsWithValues() {
-    propertyRepository.index(new Property(TEST_PROPERTY_NAME, "testOwner"));
-    List<Channel> channels = new ArrayList<>();
-    String[] values = {"b", "a", "b", "c"};
-    for (int i = 0; i < values.length; i++) {
-      channels.add(
-          new Channel(
-              "testChannel" + i,
-              "testOwner",
-              List.of(new Property(TEST_PROPERTY_NAME, "testOwner", values[i])),
-              new ArrayList<>()));
-    }
-    channels.add(
-        new Channel(
-            "testChannelOther",
-            "testOwner",
-            List.of(new Property(TEST_PROPERTY_NAME + 1, "testOwner", "z")),
-            new ArrayList<>()));
-    channelRepository.indexAll(channels);
-  }
-
-  /** list the distinct values of a property */
-  @Test
-  void findPropertyValues() {
-    indexChannelsWithValues();
-
-    Assertions.assertEquals(
-        List.of("a", "b", "c"),
-        propertyRepository.findPropertyValues(TEST_PROPERTY_NAME, null, null));
-    // the property name is matched case-insensitively
-    Assertions.assertEquals(
-        List.of("a", "b", "c"),
-        propertyRepository.findPropertyValues(TEST_PROPERTY_NAME.toUpperCase(), null, null));
-  }
-
-  /** page through the values of a property */
-  @Test
-  void findPropertyValuesPaged() {
-    indexChannelsWithValues();
-
-    Assertions.assertEquals(
-        List.of("a", "b"), propertyRepository.findPropertyValues(TEST_PROPERTY_NAME, 2, null));
-    Assertions.assertEquals(
-        List.of("c"), propertyRepository.findPropertyValues(TEST_PROPERTY_NAME, 2, "b"));
-    Assertions.assertEquals(
-        List.of(), propertyRepository.findPropertyValues(TEST_PROPERTY_NAME, 2, "c"));
-  }
-
-  /** a property that no channel uses has no values */
-  @Test
-  void findPropertyValuesUnused() {
-    indexChannelsWithValues();
-
-    Assertions.assertEquals(
-        List.of(), propertyRepository.findPropertyValues("unusedProperty", null, null));
-  }
-
   @AfterEach
   public void cleanup() {
 

@@ -49,26 +49,6 @@ public class PropertyService {
     return propertyRepository.findAll();
   }
 
-  /**
-   * The distinct values the property has across all channels, sorted ascending.
-   *
-   * @param propertyName property name
-   * @param size page size, or {@code null} for the default; capped at {@code
-   *     elasticsearch.query.size}
-   * @param after last value of the previous page, or {@code null} for the first page
-   * @return the values on the page; fewer than the page size means this is the last page
-   */
-  public List<String> listValues(String propertyName, Integer size, String after) {
-    if (size != null && size < 1) {
-      throw new PropertyValidationException("size must be at least 1, was " + size);
-    }
-    Property property =
-        propertyRepository
-            .findById(propertyName)
-            .orElseThrow(() -> new PropertyNotFoundException(propertyName));
-    return propertyRepository.findPropertyValues(property.getName(), size, after);
-  }
-
   public Property read(String propertyName, boolean withChannels) {
     audit.log(Level.INFO, () -> MessageFormat.format(TextUtil.FIND_PROPERTY, propertyName));
     Optional<Property> found =

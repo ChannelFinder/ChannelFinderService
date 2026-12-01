@@ -1,6 +1,5 @@
 package org.phoebus.channelfinder.web.v0.controller;
 
-import java.util.List;
 import org.phoebus.channelfinder.service.PropertyService;
 import org.phoebus.channelfinder.web.v0.api.IProperty;
 import org.phoebus.channelfinder.web.v0.dto.PropertyDto;
@@ -28,11 +27,6 @@ public class PropertyController implements IProperty {
   @Override
   public PropertyDto read(String propertyName, boolean withChannels) {
     return PropertyMapper.toDto(propertyService.read(propertyName, withChannels));
-  }
-
-  @Override
-  public List<String> listValues(String propertyName, Integer size, String after) {
-    return propertyService.listValues(propertyName, size, after);
   }
 
   @Override
