@@ -3,11 +3,35 @@ name: Release
 on:
   push:
     tags:
-      - '**'
+      - 'v[0-9]+.[0-9]+.[0-9]+'
+      - 'v[0-9]+.[0-9]+.[0-9]+-*'
 
 permissions: {}
 
 jobs:
+  test:
+    permissions:
+      checks: write
+      contents: read
+    uses: $/.github/workflows/_test.yml
+
+  publish-central:
+    needs: test
+    permissions:
+      contents: read
+    uses: $/.github/workflows/_deploy.yml
+    secrets:
+      SONATYPE_USERNAME: ${{ secrets.SONATYPE_USERNAME }}
+      SONATYPE_PASSWORD: ${{ secrets.SONATYPE_PASSWORD }}
+      GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
+      GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
+
+  github-release:
+    needs: publish-central
+    permissions:
+      contents: write
+    uses: $/.github/workflows/_github-release.yml
+
   build-and-push-image:
     permissions:
       contents: read

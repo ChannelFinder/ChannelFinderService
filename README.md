@@ -66,7 +66,7 @@ sudo apt-get install openjdk-25-jre git curl wget
 sudo systemctl start elasticsearch # Or other command to run elastic search
 
 # Replace version with the release you want
-wget https://github.com/ChannelFinder/ChannelFinderService/releases/download/ChannelFinder-{version}/ChannelFinder-{version}.jar 
+wget https://github.com/ChannelFinder/ChannelFinderService/releases/download/v{version}/ChannelFinder-{version}.jar
 java -jar ChannelFinder-{version}.jar
 ``` 
 
@@ -148,61 +148,25 @@ the version of the Elasticsearch client. To test against another version, overri
 
 `compose.yml` sets its own Elasticsearch image and does not follow this property.
 
-### Release ChannelFinder Server binaries to Maven Central
+### Release ChannelFinder Server binaries
 
-ChannelFinderService follows the Maven prepare/perform/publish process.
-Releases retain the `ChannelFinder-<version>` tag format. They include the executable Spring Boot JAR, sources,
-Javadoc, and GPG signatures.
-
-#### Setup
-
-- Use JDK 25, Git, and the Maven wrapper, and start from a clean checkout. Configure Git
-  authentication to push commits and tags to the POM's SCM developer connection.
-- Obtain access to the `org.phoebus` namespace in the [Central Publisher Portal](https://central.sonatype.com/) and
-  generate a [user token](https://central.sonatype.org/publish/generate-portal-token/). Add its credentials to your
-  local Maven `settings.xml`; do not commit them:
-
-```xml
-<servers>
-    <server>
-        <id>phoebus-releases</id>
-        <username>USER_TOKEN_USERNAME</username>
-        <password>USER_TOKEN_PASSWORD</password>
-    </server>
-</servers>
-```
-
-- Configure GPG with a signing key whose public key is published as required by
-  [Central's requirements](https://central.sonatype.org/publish/requirements/#sign-files-with-gpgpgp).
-
-#### Prepare the release
+Push a `v<major>.<minor>.<patch>` tag from the commit you want to release:
 
 ```bash
-./mvnw release:prepare
-```  
-
-Choose the release version, tag, and next development snapshot version when prompted. The plugin checks the working
-tree, builds the release, commits the release version, pushes its tag, and commits the next snapshot version. See the
-[Maven release preparation documentation](https://maven.apache.org/maven-release/maven-release-plugin/usage/prepare-release.html).
-
-Pushing the tag independently starts the existing GHCR image workflow. The image can therefore be published even if
-the subsequent Maven Central deployment or manual publication fails.
-
-#### Perform the release
-
-```bash
-./mvnw release:perform
+git tag v5.1.2
+git push origin v5.1.2
 ```
 
-This checks out the prepared tag, activates the `docs` and `releases` profiles, builds and signs the artifacts, and
-uploads a deployment to the Central Publisher Portal for validation. It does not publish the deployment automatically.
+The release workflow runs unit tests and strips the leading `v` to set the Maven version. It publishes signed artifacts
+to Maven Central (`org.phoebus:ChannelFinder`), then creates a GitHub Release with the runnable
+`ChannelFinder-<version>.jar`. Tags with `-alpha`, `-beta`, or `-rc` still publish to Maven Central and are marked as
+prereleases on GitHub. Docker image publishing runs independently for the same release tags.
 
-#### Publish
+Before pushing a release tag, configure these GitHub Actions secrets:
 
-Review the validated deployment at [Central Publisher Portal deployments](https://central.sonatype.com/publishing/deployments)
-and select **Publish**. Publishing a release is irreversible.
+- `SONATYPE_USERNAME` and `SONATYPE_PASSWORD`: Central Portal user token credentials authorized to publish `org.phoebus`.
+- `GPG_PRIVATE_KEY`: Base64-encoded GPG private key for signing. The corresponding public key must be published to a keyserver supported by Maven Central.
+- `GPG_PASSPHRASE`: Passphrase for the signing key, if it has one.
 
-If preparation fails, inspect the output, Git state, and any remote tag before resuming or using
-[`release:rollback`](https://maven.apache.org/maven-release/maven-release-plugin/usage/rollback-release.html).
-If deployment fails, inspect the Portal deployment and the existing tag before retrying `release:perform`. Do not
-recreate or move a published release tag or reuse an already published version; also check the GHCR workflow separately.
+Publishing a release is irreversible. If deployment fails, inspect the Portal deployment and existing tag before
+retrying; do not recreate or move a published release tag or reuse an already published version.
