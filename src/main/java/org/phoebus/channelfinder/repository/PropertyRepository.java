@@ -7,9 +7,6 @@ import co.elastic.clients.elasticsearch._types.FieldValue;
 import co.elastic.clients.elasticsearch._types.Refresh;
 import co.elastic.clients.elasticsearch._types.Result;
 import co.elastic.clients.elasticsearch._types.SortOptions;
-import co.elastic.clients.elasticsearch._types.aggregations.Aggregation;
-import co.elastic.clients.elasticsearch._types.aggregations.CompositeAggregation;
-import co.elastic.clients.elasticsearch._types.aggregations.CompositeAggregationSource;
 import co.elastic.clients.elasticsearch._types.query_dsl.IdsQuery;
 import co.elastic.clients.elasticsearch._types.query_dsl.MatchAllQuery;
 import co.elastic.clients.elasticsearch.core.BulkRequest;
@@ -32,7 +29,6 @@ import java.io.IOException;
 import java.text.MessageFormat;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -56,8 +52,6 @@ import org.springframework.util.MultiValueMap;
 public class PropertyRepository implements CrudRepository<Property, String> {
 
   private static final Logger logger = Logger.getLogger(PropertyRepository.class.getName());
-  private static final String PROPERTY_NAME_FIELD = "properties.name";
-  private static final String PROPERTY_VALUE_FIELD = "properties.value";
 
   @Autowired
   @Qualifier("indexClient")
@@ -320,102 +314,6 @@ public class PropertyRepository implements CrudRepository<Property, String> {
     } catch (ElasticsearchException | IOException e) {
       logger.log(Level.SEVERE, TextUtil.FAILED_TO_FIND_ALL_PROPERTIES, e);
       throw new RepositoryException(TextUtil.FAILED_TO_FIND_ALL_PROPERTIES);
-    }
-  }
-
-  /**
-   * Find one page of the distinct values the given property has across all channels, sorted
-   * ascending. Uses a composite aggregation, so no channels are loaded.
-   *
-   * <p>Equivalent request:
-   *
-   * <pre>{@code
-   * GET <channel index>/_search
-   * {
-   *   "size": 0,
-   *   "aggs": {
-   *     "nested": {
-   *       "nested": { "path": "properties" },
-   *       "aggs": {
-   *         "filter": {
-   *           "filter": { "term": { "properties.name": { "value": "<propertyName>", "case_insensitive": true } } },
-   *           "aggs": {
-   *             "values": {
-   *               "composite": {
-   *                 "size": <size>,
-   *                 "sources": [ { "value": { "terms": { "field": "properties.value" } } } ],
-   *                 "after": { "value": "<after>" }
-   *               }
-   *             }
-   *           }
-   *         }
-   *       }
-   *     }
-   *   }
-   * }
-   * }</pre>
-   *
-   * @param propertyName property name, matched case-insensitively
-   * @param size page size, or {@code null} for {@code elasticsearch.query.size}; values above
-   *     {@code elasticsearch.query.size} are capped to it
-   * @param after last value of the previous page, or {@code null} for the first page
-   * @return the values on the page; fewer than the page size means this is the last page
-   */
-  public List<String> findPropertyValues(String propertyName, Integer size, String after) {
-    int maxSize = esService.getES_QUERY_SIZE();
-    int pageSize = size == null ? maxSize : Math.min(size, maxSize);
-    CompositeAggregation.Builder composite =
-        new CompositeAggregation.Builder()
-            .size(pageSize)
-            .sources(
-                Map.of(
-                    "value",
-                    CompositeAggregationSource.of(
-                        s -> s.terms(t -> t.field(PROPERTY_VALUE_FIELD)))));
-    if (after != null) {
-      composite.after("value", after);
-    }
-    Aggregation values = Aggregation.of(a -> a.composite(composite.build()));
-    Aggregation filter =
-        Aggregation.of(
-            a ->
-                a.filter(
-                        q ->
-                            q.term(
-                                t ->
-                                    t.field(PROPERTY_NAME_FIELD)
-                                        .value(propertyName)
-                                        .caseInsensitive(true)))
-                    .aggregations("values", values));
-    Aggregation nested =
-        Aggregation.of(a -> a.nested(n -> n.path("properties")).aggregations("filter", filter));
-
-    try {
-      SearchResponse<Void> response =
-          client.search(
-              s -> s.index(esService.getES_CHANNEL_INDEX()).size(0).aggregations("nested", nested),
-              Void.class);
-
-      return response
-          .aggregations()
-          .get("nested")
-          .nested()
-          .aggregations()
-          .get("filter")
-          .filter()
-          .aggregations()
-          .get("values")
-          .composite()
-          .buckets()
-          .array()
-          .stream()
-          .map(bucket -> bucket.key().get("value").stringValue())
-          .toList();
-    } catch (ElasticsearchException | IOException e) {
-      String message =
-          MessageFormat.format(TextUtil.SEARCH_FAILED_CAUSE, propertyName, e.getMessage());
-      logger.log(Level.SEVERE, message, e);
-      throw new RepositoryException(message, e);
     }
   }
 

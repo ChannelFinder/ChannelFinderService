@@ -1,12 +1,9 @@
 package org.phoebus.channelfinder.service;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
-import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.lenient;
-import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.util.List;
@@ -18,7 +15,6 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.phoebus.channelfinder.entity.Channel;
 import org.phoebus.channelfinder.entity.Property;
-import org.phoebus.channelfinder.exceptions.PropertyNotFoundException;
 import org.phoebus.channelfinder.exceptions.PropertyValidationException;
 import org.phoebus.channelfinder.repository.ChannelRepository;
 import org.phoebus.channelfinder.repository.PropertyRepository;
@@ -37,32 +33,7 @@ class PropertyServiceTest {
   void setUp() {
     propertyService =
         new PropertyService(propertyRepository, channelRepository, authorizationService);
-    lenient()
-        .when(authorizationService.isAuthorizedRole(any(), eq(ROLES.CF_PROPERTY)))
-        .thenReturn(true);
-  }
-
-  @Test
-  void listValues_sizeBelowOne_throwsValidationException() {
-    assertThrows(
-        PropertyValidationException.class, () -> propertyService.listValues("prop1", 0, null));
-    verifyNoInteractions(propertyRepository);
-  }
-
-  @Test
-  void listValues_unknownProperty_throwsNotFoundException() {
-    when(propertyRepository.findById("missing")).thenReturn(Optional.empty());
-
-    assertThrows(
-        PropertyNotFoundException.class, () -> propertyService.listValues("missing", null, null));
-  }
-
-  @Test
-  void listValues_usesStoredPropertyName() {
-    when(propertyRepository.findById("PROP1")).thenReturn(Optional.of(new Property("prop1", "o")));
-    when(propertyRepository.findPropertyValues("prop1", 5, "a")).thenReturn(List.of("b", "c"));
-
-    assertEquals(List.of("b", "c"), propertyService.listValues("PROP1", 5, "a"));
+    when(authorizationService.isAuthorizedRole(any(), eq(ROLES.CF_PROPERTY))).thenReturn(true);
   }
 
   @Test
