@@ -148,25 +148,32 @@ the version of the Elasticsearch client. To test against another version, overri
 
 `compose.yml` sets its own Elasticsearch image and does not follow this property.
 
-### Release ChannelFinder Server binaries to maven central
+### Release ChannelFinder Server binaries to Maven Central
 
-The Phoebus ChannelFinder service uses the maven release plugin to prepare and publish the ChannelFinder server binaries
-to maven central
-using the sonatype repositories.
+ChannelFinderService follows the Maven prepare/perform/publish process.
+Releases retain the `ChannelFinder-<version>` tag format. They include the executable Spring Boot JAR, sources,
+Javadoc, and GPG signatures.
 
 #### Setup
 
-Create a sonatype account and update the maven settings.xml file with your sonatype credentials
+- Use JDK 25, Git, and the Maven wrapper, and start from a clean checkout. Configure Git
+  authentication to push commits and tags to the POM's SCM developer connection.
+- Obtain access to the `org.phoebus` namespace in the [Central Publisher Portal](https://central.sonatype.com/) and
+  generate a [user token](https://central.sonatype.org/publish/generate-portal-token/). Add its credentials to your
+  local Maven `settings.xml`; do not commit them:
 
 ```xml
 <servers>
     <server>
         <id>phoebus-releases</id>
-        <username>username</username>
-        <password>*******</password>
+        <username>USER_TOKEN_USERNAME</username>
+        <password>USER_TOKEN_PASSWORD</password>
     </server>
 </servers>
 ```
+
+- Configure GPG with a signing key whose public key is published as required by
+  [Central's requirements](https://central.sonatype.org/publish/requirements/#sign-files-with-gpgpgp).
 
 #### Prepare the release
 
@@ -174,9 +181,12 @@ Create a sonatype account and update the maven settings.xml file with your sonat
 ./mvnw release:prepare
 ```  
 
-This step will ensure there are no uncommitted changes, ensure the version numbers are correct, tag the scm, etc..
-A full list of checks is
-documented [here](https://maven.apache.org/maven-release/maven-release-plugin/usage/prepare-release.html):
+Choose the release version, tag, and next development snapshot version when prompted. The plugin checks the working
+tree, builds the release, commits the release version, pushes its tag, and commits the next snapshot version. See the
+[Maven release preparation documentation](https://maven.apache.org/maven-release/maven-release-plugin/usage/prepare-release.html).
+
+Pushing the tag independently starts the existing GHCR image workflow. The image can therefore be published even if
+the subsequent Maven Central deployment or manual publication fails.
 
 #### Perform the release
 
@@ -184,9 +194,15 @@ documented [here](https://maven.apache.org/maven-release/maven-release-plugin/us
 ./mvnw release:perform
 ```
 
-Checkout the release tag, build, sign and push the build binaries to sonatype.
+This checks out the prepared tag, activates the `docs` and `releases` profiles, builds and signs the artifacts, and
+uploads a deployment to the Central Publisher Portal for validation. It does not publish the deployment automatically.
 
 #### Publish
 
-Open the staging repository in [sonatype](https://s01.oss.sonatype.org/#stagingRepositories) and hit the *publish*
-button
+Review the validated deployment at [Central Publisher Portal deployments](https://central.sonatype.com/publishing/deployments)
+and select **Publish**. Publishing a release is irreversible.
+
+If preparation fails, inspect the output, Git state, and any remote tag before resuming or using
+[`release:rollback`](https://maven.apache.org/maven-release/maven-release-plugin/usage/rollback-release.html).
+If deployment fails, inspect the Portal deployment and the existing tag before retrying `release:perform`. Do not
+recreate or move a published release tag or reuse an already published version; also check the GHCR workflow separately.
