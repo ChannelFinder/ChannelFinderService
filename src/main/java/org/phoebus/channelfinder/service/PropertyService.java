@@ -14,6 +14,7 @@ import java.util.stream.StreamSupport;
 import org.phoebus.channelfinder.common.TextUtil;
 import org.phoebus.channelfinder.entity.Channel;
 import org.phoebus.channelfinder.entity.Property;
+import org.phoebus.channelfinder.entity.PropertyValueResult;
 import org.phoebus.channelfinder.exceptions.ChannelNotFoundException;
 import org.phoebus.channelfinder.exceptions.PropertyNotFoundException;
 import org.phoebus.channelfinder.exceptions.PropertyValidationException;
@@ -55,10 +56,10 @@ public class PropertyService {
    * @param propertyName property name
    * @param size page size, or {@code null} for the default; capped at {@code
    *     elasticsearch.query.size}
-   * @param after last value of the previous page, or {@code null} for the first page
-   * @return the values on the page; fewer than the page size means this is the last page
+   * @param after {@code afterKey} of the previous page
+   * @return the values and counts on the page, the after key, and the total matching entry count
    */
-  public List<String> listValues(String propertyName, Integer size, String after) {
+  public PropertyValueResult listValues(String propertyName, Integer size, String after) {
     if (size != null && size < 1) {
       throw new PropertyValidationException("size must be at least 1, was " + size);
     }

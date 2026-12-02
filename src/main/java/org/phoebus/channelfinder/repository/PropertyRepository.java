@@ -8,8 +8,10 @@ import co.elastic.clients.elasticsearch._types.Refresh;
 import co.elastic.clients.elasticsearch._types.Result;
 import co.elastic.clients.elasticsearch._types.SortOptions;
 import co.elastic.clients.elasticsearch._types.aggregations.Aggregation;
+import co.elastic.clients.elasticsearch._types.aggregations.CompositeAggregate;
 import co.elastic.clients.elasticsearch._types.aggregations.CompositeAggregation;
 import co.elastic.clients.elasticsearch._types.aggregations.CompositeAggregationSource;
+import co.elastic.clients.elasticsearch._types.aggregations.FilterAggregate;
 import co.elastic.clients.elasticsearch._types.query_dsl.IdsQuery;
 import co.elastic.clients.elasticsearch._types.query_dsl.MatchAllQuery;
 import co.elastic.clients.elasticsearch.core.BulkRequest;
@@ -42,7 +44,7 @@ import org.phoebus.channelfinder.configuration.ElasticConfig;
 import org.phoebus.channelfinder.entity.Channel;
 import org.phoebus.channelfinder.entity.Property;
 import org.phoebus.channelfinder.entity.Property.OnlyNameOwnerProperty;
-import org.phoebus.channelfinder.entity.PropertyValueCount;
+import org.phoebus.channelfinder.entity.PropertyValueResult;
 import org.phoebus.channelfinder.exceptions.RepositoryException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -360,12 +362,10 @@ public class PropertyRepository implements CrudRepository<Property, String> {
    * @param propertyName property name, matched case-insensitively
    * @param size page size, or {@code null} for {@code elasticsearch.query.size}; values above
    *     {@code elasticsearch.query.size} are capped to it
-   * @param after last value of the previous page, or {@code null} for the first page
-   * @return the values and counts on the page; fewer than the effective page size means this is the
-   *     last page
+   * @param after {@code afterKey} of the previous page, or {@code null} for the first page
+   * @return the values and counts on the page, the composite after_key, and the filter doc_count
    */
-  public List<PropertyValueCount> findPropertyValues(
-      String propertyName, Integer size, String after) {
+  public PropertyValueResult findPropertyValues(String propertyName, Integer size, String after) {
     int maxSize = esService.getES_QUERY_SIZE();
     int pageSize = size == null ? maxSize : Math.min(size, maxSize);
     CompositeAggregation.Builder composite =
@@ -412,24 +412,22 @@ public class PropertyRepository implements CrudRepository<Property, String> {
         throw new RepositoryException(message);
       }
 
-      return response
-          .aggregations()
-          .get("nested")
-          .nested()
-          .aggregations()
-          .get("filter")
-          .filter()
-          .aggregations()
-          .get("values")
-          .composite()
-          .buckets()
-          .array()
-          .stream()
-          .map(
-              bucket ->
-                  new PropertyValueCount(
-                      bucket.key().get("value").stringValue(), bucket.docCount()))
-          .toList();
+      FilterAggregate filterAggregate =
+          response.aggregations().get("nested").nested().aggregations().get("filter").filter();
+      CompositeAggregate compositeAggregate =
+          filterAggregate.aggregations().get("values").composite();
+      List<PropertyValueResult.PropertyValue> propertyValues =
+          compositeAggregate.buckets().array().stream()
+              .map(
+                  bucket ->
+                      new PropertyValueResult.PropertyValue(
+                          bucket.key().get("value").stringValue(), bucket.docCount()))
+              .toList();
+      FieldValue afterKey = compositeAggregate.afterKey().get("value");
+      return new PropertyValueResult(
+          propertyValues,
+          afterKey == null ? null : afterKey.stringValue(),
+          filterAggregate.docCount());
     } catch (ElasticsearchException | IOException e) {
       String message =
           MessageFormat.format(TextUtil.SEARCH_FAILED_CAUSE, propertyName, e.getMessage());

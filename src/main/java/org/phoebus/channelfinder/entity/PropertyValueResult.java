@@ -1,0 +1,18 @@
+package org.phoebus.channelfinder.entity;
+
+import java.util.List;
+
+/**
+ * One page of distinct property values.
+ *
+ * @param values the values on this page, each with its matching property-entry count
+ * @param afterKey optional Elasticsearch composite after_key, or {@code null} when the page has no
+ *     values; pass as {@code after} for the next page
+ * @param totalPropertyCount filter-level doc_count for all matching property entries, not just
+ *     entries on this page
+ */
+public record PropertyValueResult(
+    List<PropertyValue> values, String afterKey, long totalPropertyCount) {
+
+  public record PropertyValue(String value, long count) {}
+}
