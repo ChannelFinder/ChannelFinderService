@@ -42,6 +42,7 @@ import org.phoebus.channelfinder.configuration.ElasticConfig;
 import org.phoebus.channelfinder.entity.Channel;
 import org.phoebus.channelfinder.entity.Property;
 import org.phoebus.channelfinder.entity.Property.OnlyNameOwnerProperty;
+import org.phoebus.channelfinder.entity.PropertyValueCount;
 import org.phoebus.channelfinder.exceptions.RepositoryException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -325,7 +326,8 @@ public class PropertyRepository implements CrudRepository<Property, String> {
 
   /**
    * Find one page of the distinct values the given property has across all channels, sorted
-   * ascending. Uses a composite aggregation, so no channels are loaded.
+   * ascending, with their matching property-entry counts. Uses a composite aggregation, so no
+   * channels are loaded.
    *
    * <p>Equivalent request:
    *
@@ -359,9 +361,11 @@ public class PropertyRepository implements CrudRepository<Property, String> {
    * @param size page size, or {@code null} for {@code elasticsearch.query.size}; values above
    *     {@code elasticsearch.query.size} are capped to it
    * @param after last value of the previous page, or {@code null} for the first page
-   * @return the values on the page; fewer than the page size means this is the last page
+   * @return the values and counts on the page; fewer than the effective page size means this is the
+   *     last page
    */
-  public List<String> findPropertyValues(String propertyName, Integer size, String after) {
+  public List<PropertyValueCount> findPropertyValues(
+      String propertyName, Integer size, String after) {
     int maxSize = esService.getES_QUERY_SIZE();
     int pageSize = size == null ? maxSize : Math.min(size, maxSize);
     CompositeAggregation.Builder composite =
@@ -391,10 +395,22 @@ public class PropertyRepository implements CrudRepository<Property, String> {
         Aggregation.of(a -> a.nested(n -> n.path("properties")).aggregations("filter", filter));
 
     try {
-      SearchResponse<Void> response =
-          client.search(
-              s -> s.index(esService.getES_CHANNEL_INDEX()).size(0).aggregations("nested", nested),
-              Void.class);
+      SearchRequest request =
+          SearchRequest.of(
+              s ->
+                  s.index(esService.getES_CHANNEL_INDEX())
+                      .size(0)
+                      .allowPartialSearchResults(false)
+                      .aggregations("nested", nested));
+      SearchResponse<Void> response = client.search(request, Void.class);
+
+      if (response.timedOut()) {
+        String message =
+            MessageFormat.format(
+                TextUtil.SEARCH_FAILED_CAUSE, propertyName, "Elasticsearch search timed out");
+        logger.log(Level.SEVERE, message);
+        throw new RepositoryException(message);
+      }
 
       return response
           .aggregations()
@@ -409,7 +425,10 @@ public class PropertyRepository implements CrudRepository<Property, String> {
           .buckets()
           .array()
           .stream()
-          .map(bucket -> bucket.key().get("value").stringValue())
+          .map(
+              bucket ->
+                  new PropertyValueCount(
+                      bucket.key().get("value").stringValue(), bucket.docCount()))
           .toList();
     } catch (ElasticsearchException | IOException e) {
       String message =
