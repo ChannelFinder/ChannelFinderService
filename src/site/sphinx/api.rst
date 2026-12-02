@@ -413,6 +413,41 @@ Method: GET    Returns: :ref:`pay-list-of-properties`   Required Role: None
 
 Return the list of all properties in the directory.
 
+List Property Values
+""""""""""""""""""""
+
+**.../properties/<name>/values**
+
+Method: GET    Required Role: None
+
+Return a page of distinct values for the property, sorted in ascending
+Elasticsearch keyword order. Each value's ``count`` is the number of matching
+property entries with that value. ``totalPropertyCount`` is Elasticsearch's
+filter-level ``doc_count``: the number of all matching property entries, not
+just entries on this page. ``afterKey`` is Elasticsearch's composite
+``after_key``, or ``null`` when Elasticsearch does not return one.
+
+.. code-block:: JSON
+
+    {
+      "values": [
+        { "value": "ioc01", "count": 130 },
+        { "value": "ioc02", "count": 118 }
+      ],
+      "afterKey": "ioc02",
+      "totalPropertyCount": 248
+    }
+
+This response replaces the previous array of strings. An existing property
+with no matching entries returns
+``{"values": [], "afterKey": null, "totalPropertyCount": 0}``; an unknown
+property returns 404.
+
+The optional ``size`` parameter must be at least 1 and defaults to, and is
+capped at, ``elasticsearch.query.size``. To request the next page, set
+``after`` to the non-null ``afterKey``, URL-encoded as needed. A page shorter
+than the effective capped size, or an empty page, is the last page.
+
 Create/Replace a Property
 """""""""""""""""""""""""
 
@@ -699,4 +734,3 @@ Method: PUT     Payload: :ref:`pay-list-of-channels`	 Returns: long    Required 
 Manually trigger the processing of all channels included in the body
 
 Return a count of how many channels are successfully processed
-
