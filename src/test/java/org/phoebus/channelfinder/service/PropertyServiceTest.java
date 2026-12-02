@@ -18,6 +18,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.phoebus.channelfinder.entity.Channel;
 import org.phoebus.channelfinder.entity.Property;
+import org.phoebus.channelfinder.entity.PropertyValueResult;
 import org.phoebus.channelfinder.exceptions.PropertyNotFoundException;
 import org.phoebus.channelfinder.exceptions.PropertyValidationException;
 import org.phoebus.channelfinder.repository.ChannelRepository;
@@ -46,6 +47,8 @@ class PropertyServiceTest {
   void listValues_sizeBelowOne_throwsValidationException() {
     assertThrows(
         PropertyValidationException.class, () -> propertyService.listValues("prop1", 0, null));
+    assertThrows(
+        PropertyValidationException.class, () -> propertyService.listValues("prop1", -1, null));
     verifyNoInteractions(propertyRepository);
   }
 
@@ -60,9 +63,16 @@ class PropertyServiceTest {
   @Test
   void listValues_usesStoredPropertyName() {
     when(propertyRepository.findById("PROP1")).thenReturn(Optional.of(new Property("prop1", "o")));
-    when(propertyRepository.findPropertyValues("prop1", 5, "a")).thenReturn(List.of("b", "c"));
+    PropertyValueResult values =
+        new PropertyValueResult(
+            List.of(
+                new PropertyValueResult.PropertyValue("b", 2),
+                new PropertyValueResult.PropertyValue("c", 1)),
+            "c",
+            3);
+    when(propertyRepository.findPropertyValues("prop1", 5, "a")).thenReturn(values);
 
-    assertEquals(List.of("b", "c"), propertyService.listValues("PROP1", 5, "a"));
+    assertEquals(values, propertyService.listValues("PROP1", 5, "a"));
   }
 
   @Test

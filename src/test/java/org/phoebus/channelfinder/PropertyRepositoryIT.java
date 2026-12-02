@@ -17,6 +17,7 @@ import org.junit.jupiter.api.TestInstance;
 import org.phoebus.channelfinder.configuration.ElasticConfig;
 import org.phoebus.channelfinder.entity.Channel;
 import org.phoebus.channelfinder.entity.Property;
+import org.phoebus.channelfinder.entity.PropertyValueResult;
 import org.phoebus.channelfinder.entity.Tag;
 import org.phoebus.channelfinder.repository.ChannelRepository;
 import org.phoebus.channelfinder.repository.PropertyRepository;
@@ -284,12 +285,13 @@ class PropertyRepositoryIT extends ElasticsearchTestBase {
   void findPropertyValues() {
     indexChannelsWithValues();
 
+    PropertyValueResult expected =
+        new PropertyValueResult(List.of(value("a", 1), value("b", 2), value("c", 1)), "c", 4);
     Assertions.assertEquals(
-        List.of("a", "b", "c"),
-        propertyRepository.findPropertyValues(TEST_PROPERTY_NAME, null, null));
+        expected, propertyRepository.findPropertyValues(TEST_PROPERTY_NAME, null, null));
     // the property name is matched case-insensitively
     Assertions.assertEquals(
-        List.of("a", "b", "c"),
+        expected,
         propertyRepository.findPropertyValues(TEST_PROPERTY_NAME.toUpperCase(), null, null));
   }
 
@@ -299,11 +301,14 @@ class PropertyRepositoryIT extends ElasticsearchTestBase {
     indexChannelsWithValues();
 
     Assertions.assertEquals(
-        List.of("a", "b"), propertyRepository.findPropertyValues(TEST_PROPERTY_NAME, 2, null));
+        new PropertyValueResult(List.of(value("a", 1), value("b", 2)), "b", 4),
+        propertyRepository.findPropertyValues(TEST_PROPERTY_NAME, 2, null));
     Assertions.assertEquals(
-        List.of("c"), propertyRepository.findPropertyValues(TEST_PROPERTY_NAME, 2, "b"));
+        new PropertyValueResult(List.of(value("c", 1)), "c", 4),
+        propertyRepository.findPropertyValues(TEST_PROPERTY_NAME, 2, "b"));
     Assertions.assertEquals(
-        List.of(), propertyRepository.findPropertyValues(TEST_PROPERTY_NAME, 2, "c"));
+        new PropertyValueResult(List.of(), null, 4),
+        propertyRepository.findPropertyValues(TEST_PROPERTY_NAME, 2, "c"));
   }
 
   /** a property that no channel uses has no values */
@@ -312,7 +317,12 @@ class PropertyRepositoryIT extends ElasticsearchTestBase {
     indexChannelsWithValues();
 
     Assertions.assertEquals(
-        List.of(), propertyRepository.findPropertyValues("unusedProperty", null, null));
+        new PropertyValueResult(List.of(), null, 0),
+        propertyRepository.findPropertyValues("unusedProperty", null, null));
+  }
+
+  private static PropertyValueResult.PropertyValue value(String value, long count) {
+    return new PropertyValueResult.PropertyValue(value, count);
   }
 
   @AfterEach
