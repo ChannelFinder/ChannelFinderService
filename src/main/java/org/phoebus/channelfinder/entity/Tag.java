@@ -165,6 +165,7 @@ public class Tag {
    * @author Kunal Shroff
    */
   public abstract static class OnlyTag {
-    @JsonIgnore private List<Channel> channels;
+    @JsonIgnore
+    public abstract List<Channel> getChannels();
   }
 }

@@ -23,8 +23,7 @@ import co.elastic.clients.elasticsearch.core.SearchResponse;
 import co.elastic.clients.elasticsearch.core.bulk.BulkResponseItem;
 import co.elastic.clients.elasticsearch.core.search.Hit;
 import co.elastic.clients.json.JsonData;
-import co.elastic.clients.json.jackson.JacksonJsonpMapper;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import co.elastic.clients.json.jackson.Jackson3JsonpMapper;
 import java.io.IOException;
 import java.text.MessageFormat;
 import java.util.ArrayList;
@@ -40,29 +39,27 @@ import org.phoebus.channelfinder.entity.Property;
 import org.phoebus.channelfinder.entity.Property.OnlyNameOwnerProperty;
 import org.phoebus.channelfinder.exceptions.RepositoryException;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.data.repository.CrudRepository;
 import org.springframework.stereotype.Repository;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
+import tools.jackson.databind.json.JsonMapper;
 
-// Jackson 2 required by elasticsearch-java 8.x JacksonJsonpMapper — migrate with ES 9
+// Jackson 3 honors the Jackson 2 annotations on the repository's model mix-ins.
 
 @Repository
 public class PropertyRepository implements CrudRepository<Property, String> {
 
   private static final Logger logger = Logger.getLogger(PropertyRepository.class.getName());
 
-  @Autowired
-  @Qualifier("indexClient")
-  ElasticsearchClient client;
+  @Autowired ElasticsearchClient client;
 
   @Autowired ElasticConfig esService;
 
   @Autowired ChannelRepository channelRepository;
 
-  ObjectMapper objectMapper =
-      new ObjectMapper().addMixIn(Property.class, OnlyNameOwnerProperty.class);
+  JsonMapper objectMapper =
+      JsonMapper.builder().addMixIn(Property.class, OnlyNameOwnerProperty.class).build();
 
   /**
    * create a new property using the given Property
@@ -89,7 +86,7 @@ public class PropertyRepository implements CrudRepository<Property, String> {
                   idx ->
                       idx.index(esService.getES_PROPERTY_INDEX())
                           .id(property.getName())
-                          .document(JsonData.of(property, new JacksonJsonpMapper(objectMapper)))));
+                          .document(JsonData.of(property, new Jackson3JsonpMapper(objectMapper)))));
     }
     try {
       BulkResponse result = client.bulk(br.refresh(Refresh.True).build());
@@ -128,7 +125,7 @@ public class PropertyRepository implements CrudRepository<Property, String> {
               i ->
                   i.index(esService.getES_PROPERTY_INDEX())
                       .id(propertyName)
-                      .document(JsonData.of(property, new JacksonJsonpMapper(objectMapper)))
+                      .document(JsonData.of(property, new Jackson3JsonpMapper(objectMapper)))
                       .refresh(Refresh.True));
 
       IndexResponse response = client.index(request);
@@ -176,7 +173,7 @@ public class PropertyRepository implements CrudRepository<Property, String> {
                   i ->
                       i.index(esService.getES_PROPERTY_INDEX())
                           .id(property.getName())
-                          .document(JsonData.of(property, new JacksonJsonpMapper(objectMapper)))));
+                          .document(JsonData.of(property, new Jackson3JsonpMapper(objectMapper)))));
     }
 
     try {
