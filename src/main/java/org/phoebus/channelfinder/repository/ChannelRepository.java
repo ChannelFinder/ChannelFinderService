@@ -27,8 +27,7 @@ import co.elastic.clients.elasticsearch.core.SearchResponse;
 import co.elastic.clients.elasticsearch.core.bulk.BulkResponseItem;
 import co.elastic.clients.elasticsearch.core.search.Hit;
 import co.elastic.clients.json.JsonData;
-import co.elastic.clients.json.jackson.JacksonJsonpMapper;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import co.elastic.clients.json.jackson.Jackson3JsonpMapper;
 import jakarta.annotation.PreDestroy;
 import java.io.IOException;
 import java.text.MessageFormat;
@@ -66,8 +65,9 @@ import org.springframework.data.repository.CrudRepository;
 import org.springframework.stereotype.Repository;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
+import tools.jackson.databind.json.JsonMapper;
 
-// Jackson 2 required by elasticsearch-java 8.x JacksonJsonpMapper — migrate with ES 9
+// Jackson 3 honors the Jackson 2 annotations on the repository's model mix-ins.
 
 @Repository
 public class ChannelRepository implements CrudRepository<Channel, String> {
@@ -92,10 +92,11 @@ public class ChannelRepository implements CrudRepository<Channel, String> {
   }
 
   // Object mapper to ignore properties we don't want to index
-  final ObjectMapper objectMapper =
-      new ObjectMapper()
+  final JsonMapper objectMapper =
+      JsonMapper.builder()
           .addMixIn(Tag.class, Tag.OnlyTag.class)
-          .addMixIn(Property.class, Property.OnlyProperty.class);
+          .addMixIn(Property.class, Property.OnlyProperty.class)
+          .build();
 
   private final ExecutorService executor =
       Executors.newFixedThreadPool(Runtime.getRuntime().availableProcessors());
@@ -114,7 +115,7 @@ public class ChannelRepository implements CrudRepository<Channel, String> {
               i ->
                   i.index(esService.getES_CHANNEL_INDEX())
                       .id(channel.getName())
-                      .document(JsonData.of(channel, new JacksonJsonpMapper(objectMapper)))
+                      .document(JsonData.of(channel, new Jackson3JsonpMapper(objectMapper)))
                       .refresh(Refresh.True));
       IndexResponse response = client.index(request);
       // verify the creation of the tag
@@ -155,7 +156,7 @@ public class ChannelRepository implements CrudRepository<Channel, String> {
                                           .id(channel.getName())
                                           .document(
                                               JsonData.of(
-                                                  channel, new JacksonJsonpMapper(objectMapper)))))
+                                                  channel, new Jackson3JsonpMapper(objectMapper)))))
                       .refresh(Refresh.True);
                 }
                 BulkResponse result;
@@ -209,7 +210,7 @@ public class ChannelRepository implements CrudRepository<Channel, String> {
               i ->
                   i.index(esService.getES_CHANNEL_INDEX())
                       .id(channel.getName())
-                      .document(JsonData.of(channel, new JacksonJsonpMapper(objectMapper)))
+                      .document(JsonData.of(channel, new Jackson3JsonpMapper(objectMapper)))
                       .refresh(Refresh.True));
       // verify the creation of the channel
       if (response.result().equals(Result.Created) || response.result().equals(Result.Updated)) {
@@ -280,7 +281,7 @@ public class ChannelRepository implements CrudRepository<Channel, String> {
                                         .document(
                                             JsonData.of(
                                                 updatedChannel,
-                                                new JacksonJsonpMapper(objectMapper)))));
+                                                new Jackson3JsonpMapper(objectMapper)))));
                   } else {
                     br.operations(
                         op ->
@@ -290,7 +291,7 @@ public class ChannelRepository implements CrudRepository<Channel, String> {
                                         .id(channel.getName())
                                         .document(
                                             JsonData.of(
-                                                channel, new JacksonJsonpMapper(objectMapper)))));
+                                                channel, new Jackson3JsonpMapper(objectMapper)))));
                   }
                 }
                 BulkResponse result;

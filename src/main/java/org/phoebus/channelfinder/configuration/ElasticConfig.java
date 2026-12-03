@@ -19,27 +19,27 @@ import co.elastic.clients.elasticsearch.indices.ExistsRequest;
 import co.elastic.clients.elasticsearch.indices.IndexSettings;
 import co.elastic.clients.elasticsearch.indices.PutIndicesSettingsRequest;
 import co.elastic.clients.elasticsearch.indices.PutIndicesSettingsResponse;
-import co.elastic.clients.json.jackson.JacksonJsonpMapper;
 import co.elastic.clients.transport.endpoints.BooleanResponse;
-import co.elastic.clients.transport.rest_client.RestClientTransport;
+import co.elastic.clients.transport.rest5_client.low_level.Rest5Client;
+import co.elastic.clients.transport.rest5_client.low_level.Rest5ClientBuilder;
 import java.io.IOException;
 import java.io.InputStream;
+import java.net.URI;
+import java.net.URISyntaxException;
+import java.nio.charset.StandardCharsets;
 import java.text.MessageFormat;
 import java.util.Arrays;
+import java.util.Base64;
 import java.util.logging.Level;
 import java.util.logging.Logger;
-import org.apache.http.Header;
-import org.apache.http.HttpHost;
-import org.apache.http.auth.AuthScope;
-import org.apache.http.auth.UsernamePasswordCredentials;
-import org.apache.http.client.CredentialsProvider;
-import org.apache.http.impl.client.BasicCredentialsProvider;
-import org.apache.http.message.BasicHeader;
-import org.elasticsearch.client.RestClient;
-import org.elasticsearch.client.RestClientBuilder;
+import org.apache.hc.core5.http.Header;
+import org.apache.hc.core5.http.message.BasicHeader;
 import org.phoebus.channelfinder.common.TextUtil;
+import org.springframework.beans.factory.SmartInitializingSingleton;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
+import org.springframework.boot.elasticsearch.autoconfigure.ElasticsearchClientAutoConfiguration;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.ComponentScan;
@@ -50,15 +50,14 @@ import org.springframework.context.annotation.PropertySource;
  * @author Kunal Shroff {@literal <shroffk@bnl.gov>}
  */
 @Configuration
+@ImportAutoConfiguration(ElasticsearchClientAutoConfiguration.class)
 @ComponentScan(basePackages = {"org.phoebus.channelfinder"})
 @PropertySource(value = "classpath:application.properties")
 public class ElasticConfig {
 
   private static final Logger logger = Logger.getLogger(ElasticConfig.class.getName());
 
-  // Used to retrieve the auto-configured ElasticsearchClient lazily in @PostConstruct,
-  // avoiding a circular dependency (this bean provides RestClient → auto-config builds
-  // ElasticsearchClient from it).
+  // Resolve the auto-configured client only after the application context is fully initialized.
   @Autowired private ApplicationContext applicationContext;
 
   @Value("${elasticsearch.network.host:localhost}")
@@ -119,45 +118,40 @@ public class ElasticConfig {
   }
 
   /**
-   * Provides the low-level Elasticsearch client built from the {@code elasticsearch.*} settings.
+   * Provides the Elasticsearch 9 low-level client used by Spring Boot's client auto-configuration.
    */
   @Bean(destroyMethod = "close")
-  public RestClient restClient() {
-    RestClientBuilder clientBuilder = RestClient.builder(getHttpHosts());
-    if (!authorizationHeader.isEmpty()) {
-      clientBuilder.setDefaultHeaders(
-          new Header[] {new BasicHeader("Authorization", authorizationHeader)});
+  public Rest5Client rest5Client() {
+    Rest5ClientBuilder clientBuilder = Rest5Client.builder(getHttpUris());
+    String authHeader = authorizationHeader;
+    if (!authHeader.isEmpty()) {
       if (!username.isEmpty() || !password.isEmpty()) {
         logger.warning(
             "elasticsearch.authorization.header is set, ignoring"
                 + " elasticsearch.authorization.username and elasticsearch.authorization.password.");
       }
     } else if (!username.isEmpty() || !password.isEmpty()) {
-      final CredentialsProvider credentialsProvider = new BasicCredentialsProvider();
-      credentialsProvider.setCredentials(
-          AuthScope.ANY, new UsernamePasswordCredentials(username, password));
-      clientBuilder.setHttpClientConfigCallback(
-          httpClientBuilder ->
-              httpClientBuilder.setDefaultCredentialsProvider(credentialsProvider));
+      String credentials = username + ":" + password;
+      authHeader =
+          "Basic "
+              + Base64.getEncoder().encodeToString(credentials.getBytes(StandardCharsets.UTF_8));
+    }
+    if (!authHeader.isEmpty()) {
+      clientBuilder.setDefaultHeaders(new Header[] {new BasicHeader("Authorization", authHeader)});
     }
     return clientBuilder.build();
   }
 
-  /**
-   * Builds the Elasticsearch Java API client for Elasticsearch 8. Spring Boot 4's client
-   * auto-configuration targets the Elasticsearch 9 Rest5Client, so the 8.x transport is wired here.
-   */
   @Bean
-  public ElasticsearchClient elasticsearchClient(RestClient restClient) {
-    ElasticsearchClient client =
-        new ElasticsearchClient(new RestClientTransport(restClient, new JacksonJsonpMapper()));
-    if (Boolean.parseBoolean(createIndices)) {
-      elasticIndexValidation(client);
-    }
-    return client;
+  public SmartInitializingSingleton elasticIndexValidator(ElasticsearchClient client) {
+    return () -> {
+      if (Boolean.parseBoolean(createIndices)) {
+        elasticIndexValidation(client);
+      }
+    };
   }
 
-  private HttpHost[] getHttpHosts() {
+  private URI[] getHttpUris() {
     boolean hostIsDefault = host.equals("localhost");
     boolean hostUrlsIsDefault =
         httpHostUrls.length == 1 && httpHostUrls[0].equals("http://localhost:9200");
@@ -166,7 +160,11 @@ public class ElasticConfig {
       logger.warning(
           "Specifying elasticsearch.network.host and elasticsearch.http.port is deprecated,"
               + " please consider using elasticsearch.host_urls instead.");
-      return new HttpHost[] {new HttpHost(host, port)};
+      try {
+        return new URI[] {new URI("http", null, host, port, null, null, null)};
+      } catch (URISyntaxException e) {
+        throw new IllegalArgumentException("Invalid Elasticsearch host: " + host, e);
+      }
     } else {
       if (!hostIsDefault) {
         logger.warning(
@@ -178,7 +176,9 @@ public class ElasticConfig {
             "Only one of elasticsearch.host_urls and elasticsearch.http.port can be set,"
                 + " ignoring elasticsearch.http.port.");
       }
-      return Arrays.stream(httpHostUrls).map(HttpHost::create).toArray(HttpHost[]::new);
+      return Arrays.stream(httpHostUrls)
+          .map(url -> URI.create(url.contains("://") ? url : "http://" + url))
+          .toArray(URI[]::new);
     }
   }
 
