@@ -32,7 +32,9 @@ jobs:
           server-id: central
           server-username: MAVEN_SERVER_USERNAME
           server-password: MAVEN_SERVER_PASSWORD
-      - name: Set version from tag
+      # The release tag sets the Maven Central coordinate; the packaged application's version and
+      # artifact filename are generated from the checked-out Git commit by git-commit-id-maven-plugin.
+      - name: Set Maven publication version from release tag
         env:
           TAG: ${{ github.ref_name }}
         run: ./mvnw --batch-mode versions:set -DnewVersion="${TAG#v}" -DgenerateBackupPoms=false
