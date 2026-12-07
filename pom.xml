@@ -492,7 +492,8 @@
                             <goal>build-info</goal>
                         </goals>
                         <configuration>
-                            <time>${git.build.time}</time>
+                            <!-- Use the commit timestamp, not wall-clock build time, for reproducible artifacts. -->
+                            <time>${git.commit.time}</time>
                             <additionalProperties>
                                 <version>${git.commit.id.abbrev}</version>
                             </additionalProperties>
@@ -647,7 +648,7 @@
                 <git.commit.id.abbrev>unknown</git.commit.id.abbrev>
                 <git.commit.time>1980-01-01T00:00:02Z</git.commit.time>
                 <git.build.host>unknown</git.build.host>
-                <git.build.time>${maven.build.timestamp}</git.build.time>
+                <git.build.time>1980-01-01T00:00:02Z</git.build.time>
             </properties>
         </profile>
         <!-- profile for and the website from the .rst files -->
