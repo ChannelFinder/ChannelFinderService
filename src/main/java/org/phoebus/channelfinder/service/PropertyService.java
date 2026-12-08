@@ -288,9 +288,14 @@ public class PropertyService {
 
   // A channel saved without an owner keeps the owner it has, so a property write never changes who
   // owns a channel.
+  // The given channels then get the stored owners back, as batch writes return them.
   private Iterable<Channel> saveKeepingOwners(Iterable<Channel> channels) {
     channels.forEach(channel -> channel.setOwner(null));
-    return channelRepository.saveAll(channels);
+    Iterable<Channel> saved = channelRepository.saveAll(channels);
+    Map<String, String> owners = new HashMap<>();
+    saved.forEach(channel -> owners.put(channel.getName(), channel.getOwner()));
+    channels.forEach(channel -> channel.setOwner(owners.get(channel.getName())));
+    return saved;
   }
 
   private void mergeChannelsIntoMap(Iterable<Channel> channels, Map<String, Channel> target) {

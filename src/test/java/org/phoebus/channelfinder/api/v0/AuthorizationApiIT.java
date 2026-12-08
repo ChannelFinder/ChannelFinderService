@@ -226,6 +226,11 @@ class AuthorizationApiIT extends ApiTestBase {
         : cf.post(path, body.toString(), ApiClient.USER);
   }
 
+  private static String ownerOfTheFirstChannelIn(ApiClient.Response response) {
+    JsonNode written = response.json().isArray() ? response.json().get(0) : response.json();
+    return written.get("channels").get(0).get("owner").asString();
+  }
+
   @ParameterizedTest(name = "{0}")
   @ValueSource(
       strings = {
@@ -243,7 +248,10 @@ class AuthorizationApiIT extends ApiTestBase {
             withProperties(channel("adminChannel", "user"), property("userProp", "user", "v")));
     JsonNode body = request.endsWith("/userProp") ? userProp : array(userProp);
 
-    assertEquals(200, sendAsUser(request, body).status());
+    ApiClient.Response response = sendAsUser(request, body);
+
+    assertEquals(200, response.status());
+    assertEquals("admin", ownerOfTheFirstChannelIn(response));
     assertAdminChannelIsUnchanged();
     assertEquals("v", propertyValue(cf.get("/resources/channels/adminChannel").json(), "userProp"));
   }
@@ -256,7 +264,10 @@ class AuthorizationApiIT extends ApiTestBase {
     ObjectNode userTag = withChannels(tag("userTag", "user"), channel("adminChannel", "user"));
     JsonNode body = request.endsWith("/userTag") ? userTag : array(userTag);
 
-    assertEquals(200, sendAsUser(request, body).status());
+    ApiClient.Response response = sendAsUser(request, body);
+
+    assertEquals(200, response.status());
+    assertEquals("admin", ownerOfTheFirstChannelIn(response));
     assertAdminChannelIsUnchanged();
     assertTrue(tagNames(cf.get("/resources/channels/adminChannel").json()).contains("userTag"));
   }
