@@ -48,6 +48,11 @@ class TagApiIT extends ApiTestBase {
     return names(cf.get("/resources/channels?~tag=" + tag).json());
   }
 
+  private void tagCh3WithUpperCaseBeam() {
+    createTags("admin", "BEAM");
+    assertEquals(200, cf.put("/resources/tags/BEAM/ch3", "", ApiClient.ADMIN).status());
+  }
+
   @Test
   void getListsTheChannelsThatHaveTheTag() {
     ApiClient.Response response = cf.get("/resources/tags/beam");
@@ -200,5 +205,77 @@ class TagApiIT extends ApiTestBase {
     assertEquals(200, cf.delete("/resources/tags/archived/ch1", ApiClient.ADMIN).status());
 
     assertEquals(List.of("ch2"), channelsWith("archived"));
+  }
+
+  @Test
+  void getOfANameThatDiffersOnlyInCaseIsNotFound() {
+    assertEquals(404, cf.get("/resources/tags/BEAM").status());
+  }
+
+  @Test
+  void getListsOnlyTheChannelsWithTheExactName() {
+    tagCh3WithUpperCaseBeam();
+
+    assertEquals(List.of("ch1"), names(cf.get("/resources/tags/beam").json().get("channels")));
+  }
+
+  @Test
+  void putLeavesATagThatDiffersOnlyInCase() {
+    tagCh3WithUpperCaseBeam();
+
+    cf.put("/resources/tags/beam", tag("beam", "admin").toString(), ApiClient.ADMIN);
+
+    assertEquals(List.of("BEAM"), tagNames(cf.get("/resources/channels/ch3").json()));
+  }
+
+  @Test
+  void postThatOnlyChangesTheCaseOfTheNameRenames() {
+    assertEquals(
+        200,
+        cf.post("/resources/tags/beam", tag("BEAM", "admin").toString(), ApiClient.ADMIN).status());
+
+    assertEquals(List.of("BEAM", "archived"), names(cf.get("/resources/tags").json()));
+    assertEquals(
+        List.of("BEAM", "archived"),
+        tagNames(cf.get("/resources/channels/ch1").json()).stream().sorted().toList());
+  }
+
+  @Test
+  void postWithANewNameLeavesATagThatDiffersOnlyInCase() {
+    tagCh3WithUpperCaseBeam();
+
+    cf.post("/resources/tags/beam", tag("saved", "admin").toString(), ApiClient.ADMIN);
+
+    assertEquals(List.of("BEAM"), tagNames(cf.get("/resources/channels/ch3").json()));
+  }
+
+  @Test
+  void deleteLeavesATagThatDiffersOnlyInCase() {
+    tagCh3WithUpperCaseBeam();
+
+    assertEquals(200, cf.delete("/resources/tags/beam", ApiClient.ADMIN).status());
+
+    assertEquals(List.of("BEAM"), tagNames(cf.get("/resources/channels/ch3").json()));
+  }
+
+  @Test
+  void nameWithAWildcardIsNotAPattern() {
+    createTags("admin", "a*", "ab");
+    assertEquals(200, cf.put("/resources/tags/a*/ch1", "", ApiClient.ADMIN).status());
+    assertEquals(200, cf.put("/resources/tags/ab/ch3", "", ApiClient.ADMIN).status());
+
+    assertEquals(List.of("ch1"), names(cf.get("/resources/tags/a*").json().get("channels")));
+    assertEquals(200, cf.delete("/resources/tags/a*", ApiClient.ADMIN).status());
+    assertEquals(List.of("ab"), tagNames(cf.get("/resources/channels/ch3").json()));
+  }
+
+  @Test
+  void singleChannelWritesOfANameThatDiffersOnlyInCaseAreNotFound() {
+    assertEquals(404, cf.put("/resources/tags/BEAM/ch3", "", ApiClient.ADMIN).status());
+    assertEquals(404, cf.delete("/resources/tags/BEAM/ch1", ApiClient.ADMIN).status());
+    assertEquals(404, cf.put("/resources/tags/beam/CH3", "", ApiClient.ADMIN).status());
+    assertEquals(404, cf.delete("/resources/tags/beam/CH1", ApiClient.ADMIN).status());
+
+    assertEquals(List.of("ch1"), channelsWith("beam"));
   }
 }

@@ -13,9 +13,10 @@ Each of these elements has an owner group, which can be set by the user that cre
 All names and values are strings.
 Names in a URL path must be percent-encoded, e.g. ``a/b`` as ``.../channels/a%2Fb``.
 Channel names are case sensitive, as record names are in Channel Access and pvAccess, so ``abc`` and ``ABC`` are two channels.
-Tag and property names are case insensitive.
+Tag names are case sensitive as well, so ``beam`` and ``BEAM`` are two tags.
+Property names are case insensitive.
 Owner names, of a user or of a group, are case insensitive.
-A search for channels ignores case, so ``~name=abc`` finds both.
+A search for channels ignores case, so ``~name=abc`` finds both channels, and ``~tag=beam`` finds the channels with either tag.
 
 
 Service Type
