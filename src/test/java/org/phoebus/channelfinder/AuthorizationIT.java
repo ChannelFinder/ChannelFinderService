@@ -118,6 +118,24 @@ class AuthorizationIT {
         "failed to authorize user that is direct owner (channel)");
   }
 
+  /** LDAP login names are case-insensitive. */
+  @Test
+  @WithMockUser(username = "Valid", roles = "")
+  void directOwnerInAnotherCaseIsAuthorizedOwner() {
+    Assertions.assertTrue(
+        authorizationService.isAuthorizedOwner(
+            SecurityContextHolder.getContext().getAuthentication(), testTag),
+        "failed to authorize user that is direct owner in another case (tag)");
+    Assertions.assertTrue(
+        authorizationService.isAuthorizedOwner(
+            SecurityContextHolder.getContext().getAuthentication(), testProperty),
+        "failed to authorize user that is direct owner in another case (property)");
+    Assertions.assertTrue(
+        authorizationService.isAuthorizedOwner(
+            SecurityContextHolder.getContext().getAuthentication(), testChannel),
+        "failed to authorize user that is direct owner in another case (channel)");
+  }
+
   /** */
   @Test
   @WithMockUser(username = "invalid", roles = "VALID")

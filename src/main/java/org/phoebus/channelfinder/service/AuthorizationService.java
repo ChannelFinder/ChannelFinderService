@@ -64,36 +64,26 @@ public class AuthorizationService {
   }
 
   public boolean isAuthorizedOwner(Authentication authentication, Tag data) {
-    ArrayList<String> auth = new ArrayList<>();
-    Collection<? extends GrantedAuthority> auths = authentication.getAuthorities();
-    for (GrantedAuthority a : auths) auth.add(a.getAuthority());
-
-    if (!Collections.disjoint(auth, adminGroups)) return true;
-    if (authentication.getName().equals(data.getOwner())
-        || auth.contains(ROLE_PREFIX + data.getOwner().trim().toUpperCase())) return true;
-    return false;
+    return isAuthorizedOwner(authentication, data.getOwner());
   }
 
   public boolean isAuthorizedOwner(Authentication authentication, Property data) {
-    ArrayList<String> auth = new ArrayList<>();
-    Collection<? extends GrantedAuthority> auths = authentication.getAuthorities();
-    for (GrantedAuthority a : auths) auth.add(a.getAuthority());
-
-    if (!Collections.disjoint(auth, adminGroups)) return true;
-    if (authentication.getName().equals(data.getOwner())
-        || auth.contains(ROLE_PREFIX + data.getOwner().trim().toUpperCase())) return true;
-    return false;
+    return isAuthorizedOwner(authentication, data.getOwner());
   }
 
   public boolean isAuthorizedOwner(Authentication authentication, Channel data) {
+    return isAuthorizedOwner(authentication, data.getOwner());
+  }
+
+  // Case-insensitive, as user and group names are in LDAP
+  private boolean isAuthorizedOwner(Authentication authentication, String owner) {
     ArrayList<String> auth = new ArrayList<>();
     Collection<? extends GrantedAuthority> auths = authentication.getAuthorities();
     for (GrantedAuthority a : auths) auth.add(a.getAuthority());
 
     if (!Collections.disjoint(auth, adminGroups)) return true;
-    if (authentication.getName().equals(data.getOwner())
-        || auth.contains(ROLE_PREFIX + data.getOwner().trim().toUpperCase())) return true;
-    return false;
+    return authentication.getName().equalsIgnoreCase(owner)
+        || auth.contains(ROLE_PREFIX + owner.trim().toUpperCase());
   }
 
   public boolean isAuthorizedRole(Authentication authentication, ROLES expectedRole) {
