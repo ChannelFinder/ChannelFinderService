@@ -355,7 +355,7 @@ Create/Replace Channel
 
 Method: PUT     Payload: :ref:`pay-single-chan`      Required Role: :ref:`role-channel-mod`
 
-Create or completely replace the existing channel name with the payload data. If the channel exists, the authenticated user is required to be a member of its owner group. (:ref:`role-admin` role overrides this restriction.)
+Create or completely replace the existing channel name with the payload data. If the channel, or the channel named in the payload, exists, the authenticated user is required to be a member of its owner group. (:ref:`role-admin` role overrides this restriction.)
 
 Create/Replace Multiple Channels
 """"""""""""""""""""""""""""""""
@@ -373,7 +373,7 @@ Update Channel
 
 Method: POST    Payload: :ref:`pay-single-chan`      Required Role: :ref:`role-channel-mod`
 
-Merge properties and tags of the channel identified by the payload into an existing channel. If the channel exists, the authenticated user is required to be a member of its owner group. (:ref:`role-admin` role overrides this restriction.)
+Merge properties and tags of the channel identified by the payload into an existing channel. If the channel, or the channel named in the payload, exists, the authenticated user is required to be a member of its owner group. (:ref:`role-admin` role overrides this restriction.)
 
 Update Channels
 """""""""""""""
