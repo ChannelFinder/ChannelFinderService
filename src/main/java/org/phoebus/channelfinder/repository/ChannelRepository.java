@@ -12,6 +12,7 @@ import co.elastic.clients.elasticsearch._types.query_dsl.DisMaxQuery;
 import co.elastic.clients.elasticsearch._types.query_dsl.IdsQuery;
 import co.elastic.clients.elasticsearch._types.query_dsl.NestedQuery;
 import co.elastic.clients.elasticsearch._types.query_dsl.Query;
+import co.elastic.clients.elasticsearch._types.query_dsl.TermQuery;
 import co.elastic.clients.elasticsearch._types.query_dsl.WildcardQuery;
 import co.elastic.clients.elasticsearch.core.BulkRequest;
 import co.elastic.clients.elasticsearch.core.BulkResponse;
@@ -75,7 +76,9 @@ import org.springframework.util.MultiValueMap;
 public class ChannelRepository implements CrudRepository<Channel, String> {
 
   private static final Logger logger = Logger.getLogger(ChannelRepository.class.getName());
+  private static final String PROPERTIES_PATH = "properties";
   private static final String PROPERTY_NAME_FIELD = "properties.name";
+  private static final String TAG_NAME_FIELD = "tags.name";
 
   private final ElasticConfig esService;
   private final ElasticsearchClient client;
@@ -666,13 +669,13 @@ public class ChannelRepository implements CrudRepository<Channel, String> {
           BoolQuery.of(
                   p ->
                       p.mustNot(
-                          NestedQuery.of(n -> n.path("properties").query(bq._toQuery()))
+                          NestedQuery.of(n -> n.path(PROPERTIES_PATH).query(bq._toQuery()))
                               ._toQuery()))
               ._toQuery());
     } else {
 
       propertyQuery.queries(
-          NestedQuery.of(n -> n.path("properties").query(bq._toQuery()))._toQuery());
+          NestedQuery.of(n -> n.path(PROPERTIES_PATH).query(bq._toQuery()))._toQuery());
     }
   }
 
@@ -732,7 +735,7 @@ public class ChannelRepository implements CrudRepository<Channel, String> {
       for (String pattern : value.split(valueSplitPattern)) {
         tagQuery.queries(
             NestedQuery.of(
-                    n -> n.path("tags").query(getSingleValueQuery("tags.name", pattern.trim())))
+                    n -> n.path("tags").query(getSingleValueQuery(TAG_NAME_FIELD, pattern.trim())))
                 ._toQuery());
       }
       if (isNot) {
@@ -819,7 +822,8 @@ public class ChannelRepository implements CrudRepository<Channel, String> {
   }
 
   /**
-   * Find one page of the channels that have the given property, sorted by name.
+   * Find one page of the channels that have the given property, sorted by name. Exact match, unlike
+   * a {@code propertyName=*} search.
    *
    * @param propertyName channel search property name
    * @param searchAfter name of the last channel on the previous page, or {@code null} for the first
@@ -827,13 +831,12 @@ public class ChannelRepository implements CrudRepository<Channel, String> {
    * @return the channels on the page
    */
   public List<Channel> findByProperty(String propertyName, String searchAfter) {
-    MultiValueMap<String, String> params = new LinkedMultiValueMap<>();
-    params.add(propertyName, "*");
-    return searchPage(params, searchAfter);
+    return findPage(hasProperty(propertyName), propertyName, searchAfter);
   }
 
   /**
-   * Find one page of the channels that have the given tag, sorted by name.
+   * Find one page of the channels that have the given tag, sorted by name. Exact match, unlike a
+   * {@code ~tag} search.
    *
    * @param tagName channel search tag
    * @param searchAfter name of the last channel on the previous page, or {@code null} for the first
@@ -841,16 +844,48 @@ public class ChannelRepository implements CrudRepository<Channel, String> {
    * @return the channels on the page
    */
   public List<Channel> findByTag(String tagName, String searchAfter) {
-    MultiValueMap<String, String> params = new LinkedMultiValueMap<>();
-    params.add("~tag", tagName);
-    return searchPage(params, searchAfter);
+    return findPage(hasTag(tagName), tagName, searchAfter);
   }
 
-  private List<Channel> searchPage(MultiValueMap<String, String> params, String searchAfter) {
+  private static Query hasProperty(String propertyName) {
+    return NestedQuery.of(
+            n ->
+                n.path(PROPERTIES_PATH)
+                    .query(
+                        TermQuery.of(t -> t.field(PROPERTY_NAME_FIELD).value(propertyName))
+                            ._toQuery()))
+        ._toQuery();
+  }
+
+  private static Query hasTag(String tagName) {
+    return NestedQuery.of(
+            n ->
+                n.path("tags")
+                    .query(TermQuery.of(t -> t.field(TAG_NAME_FIELD).value(tagName))._toQuery()))
+        ._toQuery();
+  }
+
+  private List<Channel> findPage(Query query, String description, String searchAfter) {
+    SearchRequest.Builder searchBuilder =
+        new SearchRequest.Builder()
+            .index(esService.getES_CHANNEL_INDEX())
+            .query(query)
+            .size(esService.getES_QUERY_SIZE())
+            .sort(SortOptions.of(o -> o.field(FieldSort.of(f -> f.field("name")))));
     if (searchAfter != null) {
-      params.add("~search_after", searchAfter);
+      searchBuilder.searchAfter(FieldValue.of(searchAfter));
     }
-    return search(params).channels();
+    try {
+      // Mutable, as callers add to it
+      return client.search(searchBuilder.build(), Channel.class).hits().hits().stream()
+          .map(Hit::source)
+          .collect(Collectors.toCollection(ArrayList::new));
+    } catch (ElasticsearchException | IOException e) {
+      String message =
+          MessageFormat.format(TextUtil.SEARCH_FAILED_CAUSE, description, e.getMessage());
+      logger.log(Level.SEVERE, message, e);
+      throw new RepositoryException(message, e);
+    }
   }
 
   /**

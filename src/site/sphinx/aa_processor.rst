@@ -25,6 +25,8 @@ The properties checked for setting a PV to be archived are ::
     aa.archive_property_name=archive
     aa.archiver_property_name=archiver
 
+The names must match the case of the property names on the channels.
+
 To set the auto pause behaviour, configure the parameter :ref:`aa.auto_pause`. Set to pvStatus to pause on pvStatus=Inactive,
 and resume on pvStatus=Active. Set to archive to pause on archive_property_name not existing. Set to both to pause on pvStatus=Inactive and archive_property_name::
 

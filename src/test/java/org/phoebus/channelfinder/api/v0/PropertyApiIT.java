@@ -60,6 +60,17 @@ class PropertyApiIT extends ApiTestBase {
     return names(cf.get("/resources/channels?" + query).json());
   }
 
+  private void setUpperCaseAreaOnCh3() {
+    createProperties("admin", "AREA");
+    assertEquals(
+        200,
+        cf.put(
+                "/resources/properties/AREA/ch3",
+                property("AREA", "admin", "south").toString(),
+                ApiClient.ADMIN)
+            .status());
+  }
+
   @Test
   void getListsTheChannelsThatHaveTheProperty() throws Exception {
     ApiClient.Response response = cf.get("/resources/properties/number");
@@ -291,5 +302,85 @@ class PropertyApiIT extends ApiTestBase {
     assertEquals(200, cf.delete("/resources/properties/area/ch1", ApiClient.ADMIN).status());
 
     assertEquals(List.of("ch2"), channelsWith("area=*"));
+  }
+
+  @Test
+  void getOfANameThatDiffersOnlyInCaseIsNotFound() {
+    assertEquals(404, cf.get("/resources/properties/AREA").status());
+  }
+
+  @Test
+  void getListsOnlyTheChannelsWithTheExactName() {
+    setUpperCaseAreaOnCh3();
+
+    assertEquals(
+        List.of("ch1", "ch2"), names(cf.get("/resources/properties/area").json().get("channels")));
+  }
+
+  @Test
+  void putLeavesAPropertyThatDiffersOnlyInCase() {
+    setUpperCaseAreaOnCh3();
+
+    cf.put("/resources/properties/area", property("area", "admin").toString(), ApiClient.ADMIN);
+
+    assertEquals("south", propertyValue(channelNamed("ch3"), "AREA"));
+  }
+
+  @Test
+  void postThatOnlyChangesTheCaseOfTheNameRenames() {
+    assertEquals(
+        200,
+        cf.post("/resources/properties/area", property("AREA", "admin").toString(), ApiClient.ADMIN)
+            .status());
+
+    assertEquals(List.of("AREA", "number"), names(cf.get("/resources/properties").json()));
+    assertEquals("north", propertyValue(channelNamed("ch1"), "AREA"));
+    assertNull(propertyValue(channelNamed("ch1"), "area"));
+  }
+
+  @Test
+  void postWithANewNameLeavesAPropertyThatDiffersOnlyInCase() {
+    setUpperCaseAreaOnCh3();
+
+    cf.post("/resources/properties/area", property("section", "admin").toString(), ApiClient.ADMIN);
+
+    assertEquals("south", propertyValue(channelNamed("ch3"), "AREA"));
+    assertNull(propertyValue(channelNamed("ch3"), "section"));
+  }
+
+  @Test
+  void deleteLeavesAPropertyThatDiffersOnlyInCase() {
+    setUpperCaseAreaOnCh3();
+
+    assertEquals(200, cf.delete("/resources/properties/area", ApiClient.ADMIN).status());
+
+    assertEquals("south", propertyValue(channelNamed("ch3"), "AREA"));
+  }
+
+  @Test
+  void nameWithAWildcardIsNotAPattern() {
+    createProperties("admin", "a*", "ab");
+    String aStar = property("a*", "admin", "v").toString();
+    String ab = property("ab", "admin", "v").toString();
+    assertEquals(200, cf.put("/resources/properties/a*/ch1", aStar, ApiClient.ADMIN).status());
+    assertEquals(200, cf.put("/resources/properties/ab/ch3", ab, ApiClient.ADMIN).status());
+
+    assertEquals(List.of("ch1"), names(cf.get("/resources/properties/a*").json().get("channels")));
+    assertEquals(200, cf.delete("/resources/properties/a*", ApiClient.ADMIN).status());
+    assertEquals("v", propertyValue(channelNamed("ch3"), "ab"));
+  }
+
+  @Test
+  void singleChannelWritesOfANameThatDiffersOnlyInCaseAreNotFound() {
+    String upperCaseArea = property("AREA", "admin", "south").toString();
+    String area = property("area", "admin", "south").toString();
+
+    assertEquals(
+        404, cf.put("/resources/properties/AREA/ch3", upperCaseArea, ApiClient.ADMIN).status());
+    assertEquals(404, cf.delete("/resources/properties/AREA/ch1", ApiClient.ADMIN).status());
+    assertEquals(404, cf.put("/resources/properties/area/CH3", area, ApiClient.ADMIN).status());
+    assertEquals(404, cf.delete("/resources/properties/area/CH1", ApiClient.ADMIN).status());
+
+    assertEquals(List.of("ch1", "ch2"), channelsWith("area=*"));
   }
 }

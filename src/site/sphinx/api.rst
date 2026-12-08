@@ -11,7 +11,11 @@ The service exposes directory entries.
 Each directory entry consists of a channel name, an arbitrary set of properties (name-value pairs), and an arbitrary set of tags (names).
 Each of these elements has an owner group, which can be set by the user that created the element.
 All names and values are strings.
-Channel names, tags, property names, and owner (group) names are all case insensitive.
+Names in a URL path must be percent-encoded, e.g. ``a/b`` as ``.../channels/a%2Fb``.
+Channel names are case sensitive, as record names are in Channel Access and pvAccess, so ``abc`` and ``ABC`` are two channels.
+Tag and property names are case sensitive as well, so ``beam`` and ``BEAM`` are two tags.
+Owner names, of a user or of a group, are case insensitive.
+A search for channels ignores case, so ``~name=abc`` finds both channels, ``~tag=beam`` finds the channels with either tag, and ``area=*`` also finds the channels with a property ``AREA``.
 
 
 Service Type
@@ -351,7 +355,7 @@ Create/Replace Channel
 
 Method: PUT     Payload: :ref:`pay-single-chan`      Required Role: :ref:`role-channel-mod`
 
-Create or completely replace the existing channel name with the payload data. If the channel exists, the authenticated user is required to be a member of its owner group. (:ref:`role-admin` role overrides this restriction.)
+Create or completely replace the existing channel name with the payload data. If the channel, or the channel named in the payload, exists, the authenticated user is required to be a member of its owner group. (:ref:`role-admin` role overrides this restriction.)
 
 Create/Replace Multiple Channels
 """"""""""""""""""""""""""""""""
@@ -369,7 +373,7 @@ Update Channel
 
 Method: POST    Payload: :ref:`pay-single-chan`      Required Role: :ref:`role-channel-mod`
 
-Merge properties and tags of the channel identified by the payload into an existing channel. If the channel exists, the authenticated user is required to be a member of its owner group. (:ref:`role-admin` role overrides this restriction.)
+Merge properties and tags of the channel identified by the payload into an existing channel. If the channel, or the channel named in the payload, exists, the authenticated user is required to be a member of its owner group. (:ref:`role-admin` role overrides this restriction.)
 
 Update Channels
 """""""""""""""
