@@ -76,6 +76,7 @@ import org.springframework.util.MultiValueMap;
 public class ChannelRepository implements CrudRepository<Channel, String> {
 
   private static final Logger logger = Logger.getLogger(ChannelRepository.class.getName());
+  private static final String PROPERTIES_PATH = "properties";
   private static final String PROPERTY_NAME_FIELD = "properties.name";
   private static final String TAG_NAME_FIELD = "tags.name";
 
@@ -668,13 +669,13 @@ public class ChannelRepository implements CrudRepository<Channel, String> {
           BoolQuery.of(
                   p ->
                       p.mustNot(
-                          NestedQuery.of(n -> n.path("properties").query(bq._toQuery()))
+                          NestedQuery.of(n -> n.path(PROPERTIES_PATH).query(bq._toQuery()))
                               ._toQuery()))
               ._toQuery());
     } else {
 
       propertyQuery.queries(
-          NestedQuery.of(n -> n.path("properties").query(bq._toQuery()))._toQuery());
+          NestedQuery.of(n -> n.path(PROPERTIES_PATH).query(bq._toQuery()))._toQuery());
     }
   }
 
@@ -821,7 +822,8 @@ public class ChannelRepository implements CrudRepository<Channel, String> {
   }
 
   /**
-   * Find one page of the channels that have the given property, sorted by name.
+   * Find one page of the channels that have the given property, sorted by name. Exact match, unlike
+   * a {@code propertyName=*} search.
    *
    * @param propertyName channel search property name
    * @param searchAfter name of the last channel on the previous page, or {@code null} for the first
@@ -829,9 +831,7 @@ public class ChannelRepository implements CrudRepository<Channel, String> {
    * @return the channels on the page
    */
   public List<Channel> findByProperty(String propertyName, String searchAfter) {
-    MultiValueMap<String, String> params = new LinkedMultiValueMap<>();
-    params.add(propertyName, "*");
-    return searchPage(params, searchAfter);
+    return findPage(hasProperty(propertyName), propertyName, searchAfter);
   }
 
   /**
@@ -847,11 +847,14 @@ public class ChannelRepository implements CrudRepository<Channel, String> {
     return findPage(hasTag(tagName), tagName, searchAfter);
   }
 
-  private List<Channel> searchPage(MultiValueMap<String, String> params, String searchAfter) {
-    if (searchAfter != null) {
-      params.add("~search_after", searchAfter);
-    }
-    return search(params).channels();
+  private static Query hasProperty(String propertyName) {
+    return NestedQuery.of(
+            n ->
+                n.path(PROPERTIES_PATH)
+                    .query(
+                        TermQuery.of(t -> t.field(PROPERTY_NAME_FIELD).value(propertyName))
+                            ._toQuery()))
+        ._toQuery();
   }
 
   private static Query hasTag(String tagName) {

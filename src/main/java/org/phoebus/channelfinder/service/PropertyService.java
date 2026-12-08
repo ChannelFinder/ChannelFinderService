@@ -147,7 +147,7 @@ public class PropertyService {
       chans = existingOpt.get().getChannels();
       newProperty = existingOpt.get();
       newProperty.setOwner(property.getOwner());
-      if (!property.getName().equalsIgnoreCase(existingOpt.get().getName())) {
+      if (!property.getName().equals(existingOpt.get().getName())) {
         oldName = existingOpt.get().getName();
         newProperty.setName(property.getName());
       }

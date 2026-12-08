@@ -158,6 +158,26 @@ class AAChannelProcessorIT {
     assertEquals(0, aaChannelProcessor.process(List.of()));
   }
 
+  @Test
+  void propertyNamedLikeTheArchivePropertyInAnotherCaseIsNotArchived() throws JacksonException {
+    Channel channel =
+        new Channel(
+            "PVOtherCase",
+            "owner",
+            List.of(new Property("Archive", "owner", "default"), activeProperty),
+            List.of());
+    when(archiverService.getAAPolicies(anyString())).thenReturn(List.of("policy"));
+    when(archiverService.getStatusesViaGet(anyString(), anyList()))
+        .thenReturn(List.of(Map.of("pvName", "PVOtherCase", "status", "Not being archived")));
+
+    aaChannelProcessor.process(List.of(channel));
+
+    ArgumentCaptor<Map<ArchiveAction, List<ArchivePVOptions>>> captor =
+        ArgumentCaptor.forClass(Map.class);
+    verify(archiverService).configureAA(captor.capture(), anyString());
+    assertEquals(List.of(), captor.getValue().get(ArchiveAction.ARCHIVE));
+  }
+
   @ParameterizedTest
   @MethodSource("processSource")
   void testProcessNotArchivedActive(Channel channel, String archiveStatus, String archiverEndpoint)
