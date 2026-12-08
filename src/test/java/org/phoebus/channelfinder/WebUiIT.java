@@ -7,6 +7,7 @@ import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.Playwright;
 import com.microsoft.playwright.Request;
+import com.microsoft.playwright.Response;
 import com.microsoft.playwright.options.AriaRole;
 import java.net.URI;
 import java.util.ArrayList;
@@ -150,6 +151,30 @@ class WebUiIT extends ElasticsearchTestBase {
     Assertions.assertEquals(HTTP_OK, request.response().status());
     Assertions.assertFalse(tagRepository.existsById(name), "the tag was not deleted");
     Assertions.assertTrue(tagRepository.existsById("test"), "the tag 'test' was deleted");
+  }
+
+  @Test
+  void createsATagThatDiffersFromAnotherOnlyInCase() {
+    tagRepository.index(new Tag("beam", OWNER));
+
+    page.navigate(url(""));
+    page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Manage")).click();
+    page.getByRole(AriaRole.TAB, new Page.GetByRoleOptions().setName("Tags")).click();
+    page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("New tag")).click();
+    page.getByLabel("Name", new Page.GetByLabelOptions().setExact(true)).fill("BEAM");
+    page.locator("input[name=owner]").fill(OWNER);
+    page.locator("#cf-login-user").fill(ADMIN_USER);
+    page.locator("#cf-login-password").fill(ADMIN_PASSWORD);
+    Response response =
+        page.waitForResponse(
+            r -> "PUT".equals(r.request().method()),
+            () ->
+                page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Create tag"))
+                    .click());
+
+    Assertions.assertEquals(HTTP_OK, response.status());
+    Assertions.assertTrue(tagRepository.existsById("BEAM"), "the tag BEAM was not created");
+    Assertions.assertTrue(tagRepository.existsById("beam"), "the tag beam was removed");
   }
 
   @Test

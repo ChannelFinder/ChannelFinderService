@@ -150,11 +150,9 @@ export async function deleteDefinition({ kind, name }) {
  */
 export async function createDefinition(kind, name, owner) {
   // Creating a name that exists replaces it, which removes it from every channel. The list on
-  // the page may be out of date, so it is read again. Case is ignored, because the server does
-  // not keep names apart that differ only in case: deleting one also removes the other from
-  // its channels.
+  // the page may be out of date, so it is read again.
   const existing = await get(kind === "tag" ? PATHS.tags : PATHS.properties);
-  const taken = existing.find((entry) => entry.name.toLowerCase() === name.toLowerCase());
+  const taken = existing.find((entry) => entry.name === name);
   if (taken) throw new Error(`A ${kind} called ${taken.name} already exists (owner ${taken.owner}).`);
   return {
     title: `Create ${kind} ${name}`,
