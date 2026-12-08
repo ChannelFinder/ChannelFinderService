@@ -131,7 +131,13 @@ class WebUiIT extends ElasticsearchTestBase {
    * path early, and the request would delete the tag {@code test} instead.
    */
   @ParameterizedTest(name = "{0}")
-  @CsvSource({"test?Tag, test%3FTag", "test#Tag, test%23Tag"})
+  @CsvSource({
+    "test?Tag, test%3FTag",
+    "test#Tag, test%23Tag",
+    "test/Tag, test%2FTag",
+    "test%Tag, test%25Tag",
+    "test;Tag, test%3BTag"
+  })
   void deleteRequestEncodesTheTagName(String name, String encoded) {
     tagRepository.indexAll(List.of(new Tag("test", OWNER), new Tag(name, OWNER)));
 
