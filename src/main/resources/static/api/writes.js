@@ -4,7 +4,7 @@
  * Each function returns a spec: the requests of one change and the words that describe it. The
  * dialogs show the spec and send the requests.
  */
-import { PATHS, get, getChannels } from "./api.js";
+import { PATHS, RESULT_WINDOW, get, getChannels } from "./api.js";
 import { parseChannelLines } from "./query.js";
 import { plural } from "../shared.js";
 
@@ -129,10 +129,11 @@ export function editSelection(edit, definition, value, selection) {
  * @returns {Promise<WriteSpec>}
  */
 export async function deleteDefinition({ kind, name }) {
-  // One count request, so that the dialog can say how many channels lose it.
-  const params = new URLSearchParams(kind === "tag" ? { "~tag": name } : { [name]: "*" });
-  const count = Number(await get(PATHS.count, params));
-  const loss = count ? `${name} will be removed from ${channels(count)}.` : `No channel has ${name}.`;
+  // Exact, unlike a count request, whose search ignores case and reads the name as a pattern.
+  // Only one page of channels is listed, so a full page means at least that many.
+  const count = (await get(definitionPath(kind, name))).channels.length;
+  const lost = `${count >= RESULT_WINDOW ? "at least " : ""}${channels(count)}`;
+  const loss = count ? `${name} will be removed from ${lost}.` : `No channel has ${name}.`;
   return {
     title: `Delete ${kind} ${name}`,
     action: `Delete ${kind}`,

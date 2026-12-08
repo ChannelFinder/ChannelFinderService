@@ -177,6 +177,20 @@ class WebUiIT extends ElasticsearchTestBase {
     Assertions.assertTrue(tagRepository.existsById("beam"), "the tag beam was removed");
   }
 
+  @ParameterizedTest(name = "{0} next to {1}")
+  @CsvSource({"beam, BEAM", "'a,b', a", "a*, ab"})
+  void deleteDialogCountsOnlyTheChannelsWithTheTag(String tag, String otherTag) {
+    tagRepository.indexAll(List.of(new Tag(tag, OWNER), new Tag(otherTag, OWNER)));
+    createChannelWithTag("ch1", tag);
+    createChannelWithTag("ch2", otherTag);
+    createChannelWithTag("ch3", otherTag);
+
+    page.navigate(url(""));
+    openDeleteDialog(tag);
+
+    assertThat(page.locator("#cf-dialog")).containsText(tag + " will be removed from 1 channel.");
+  }
+
   @Test
   void writeWithWrongPasswordShowsTheErrorInTheDialog() {
     tagRepository.index(new Tag(TAG, OWNER));
@@ -200,6 +214,11 @@ class WebUiIT extends ElasticsearchTestBase {
 
   private void createChannel(String name) {
     channelRepository.index(new Channel(name, OWNER));
+    channelNames.add(name);
+  }
+
+  private void createChannelWithTag(String name, String tag) {
+    channelRepository.index(new Channel(name, OWNER, List.of(), List.of(new Tag(tag, OWNER))));
     channelNames.add(name);
   }
 
