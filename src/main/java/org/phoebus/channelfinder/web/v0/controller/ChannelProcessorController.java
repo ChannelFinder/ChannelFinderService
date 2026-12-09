@@ -1,5 +1,6 @@
 package org.phoebus.channelfinder.web.v0.controller;
 
+import io.swagger.v3.oas.annotations.tags.Tag;
 import java.util.List;
 import org.phoebus.channelfinder.service.ChannelProcessorService;
 import org.phoebus.channelfinder.service.model.archiver.ChannelProcessorInfo;
@@ -12,6 +13,10 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
+@Tag(
+    name = "ChannelProcessor",
+    description =
+        "List and manage registered channel processors, and submit channels for processing.")
 @EnableAutoConfiguration
 @RequestMapping("#{@legacyApiProperties.serviceRoot}/resources/processors")
 public class ChannelProcessorController implements IChannelProcessor {

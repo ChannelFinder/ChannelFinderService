@@ -18,7 +18,9 @@ public interface IChannelScroll {
 
   @Operation(
       summary = "Scroll query for channels",
-      description = "Retrieve a collection of Channel instances based on multi-parameter search.",
+      description =
+          "Start a scroll search and return the first batch and its continuation ID. "
+              + "Batch size is set by ~size or elasticsearch.query.size (10,000 by default).",
       operationId = "scrollQueryChannels",
       tags = {"ChannelScroll"})
   @ApiResponses(
@@ -34,13 +36,15 @@ public interface IChannelScroll {
       })
   @GetMapping
   ScrollDto query(
-      @Parameter(description = CFResourceDescriptors.SEARCH_PARAM_DESCRIPTION) @RequestParam
+      @Parameter(description = CFResourceDescriptors.SEARCH_PARAM_REFERENCE) @RequestParam
           MultiValueMap<String, String> allRequestParams);
 
   @Operation(
       summary = "Scroll query by scrollId",
       description =
-          "Retrieve a collection of Channel instances using a scrollId and search parameters.",
+          "Fetch the next batch using the previous response's scroll ID. "
+              + "Keep the same filters and batch size as Scroll query for channels. "
+              + "Do not send a positive ~from with a scroll ID.",
       operationId = "scrollQueryById",
       tags = {"ChannelScroll"})
   @ApiResponses(
@@ -58,6 +62,5 @@ public interface IChannelScroll {
   ScrollDto query(
       @Parameter(description = "Scroll ID from previous query") @PathVariable("scrollId")
           String scrollId,
-      @Parameter(description = CFResourceDescriptors.SEARCH_PARAM_DESCRIPTION) @RequestParam
-          MultiValueMap<String, String> searchParameters);
+      @RequestParam MultiValueMap<String, String> searchParameters);
 }
