@@ -1,11 +1,13 @@
 package org.phoebus.channelfinder.web.v0.api;
 
 import static org.phoebus.channelfinder.common.CFResourceDescriptors.SEARCH_PARAM_DESCRIPTION;
+import static org.phoebus.channelfinder.common.CFResourceDescriptors.SEARCH_PARAM_REFERENCE;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.ArraySchema;
 import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.ExampleObject;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
@@ -27,7 +29,7 @@ public interface IChannel {
   @Operation(
       summary = "Query channels",
       description =
-          "Query a collection of Channel instances based on tags, property values, and channel names.",
+          "Return a page of matching channels. Use the scroll API for results beyond the normal 10,000-hit search window.",
       operationId = "queryChannels",
       tags = {"Channel"})
   @ApiResponses(
@@ -49,24 +51,32 @@ public interface IChannel {
       })
   @GetMapping
   List<ChannelDto> query(
-      @Parameter(description = SEARCH_PARAM_DESCRIPTION) @RequestParam
+      @Parameter(
+              description = SEARCH_PARAM_DESCRIPTION,
+              examples = {
+                @ExampleObject(name = "PropertyWildcard", value = "{\"domain\":[\"storage*\"]}"),
+                @ExampleObject(
+                    name = "CombinedFilters",
+                    value = "{\"cell\":[\"14\"],\"type\":[\"setpoint\"],\"~tag\":[\"archived\"]}"),
+                @ExampleObject(
+                    name = "ChannelNameWildcard",
+                    value = "{\"~name\":[\"SR:C01-MG:G02A<QDP:H2>Fld:*\"]}")
+              })
+          @RequestParam
           MultiValueMap<String, String> allRequestParams);
 
   @Operation(
       summary = "Combined query for channels",
       description =
-          "Query for a collection of Channel instances and get a count and the first 10k hits.",
+          "Return a match count and a page of channels. Set ~track_total_hits=true to request an exact total count independent of pagination.",
       operationId = "combinedQueryChannels",
       tags = {"Channel"})
   @ApiResponses(
       value = {
         @ApiResponse(
             responseCode = "200",
-            description = "The number of matches for the query, and the first 10k channels",
-            content =
-                @Content(
-                    array =
-                        @ArraySchema(schema = @Schema(implementation = SearchResultDto.class)))),
+            description = "The match count and the requested page of channels",
+            content = @Content(schema = @Schema(implementation = SearchResultDto.class))),
         @ApiResponse(
             responseCode = "400",
             description = "Invalid request - response size exceeded",
@@ -78,12 +88,12 @@ public interface IChannel {
       })
   @GetMapping("/combined")
   SearchResultDto combinedQuery(
-      @Parameter(description = SEARCH_PARAM_DESCRIPTION) @RequestParam
+      @Parameter(description = SEARCH_PARAM_REFERENCE) @RequestParam
           MultiValueMap<String, String> allRequestParams);
 
   @Operation(
       summary = "Count channels matching query",
-      description = "Get the number of channels matching the given query parameters.",
+      description = "Count all matches without applying pagination.",
       operationId = "countChannels",
       tags = {"Channel"})
   @ApiResponses(
@@ -99,7 +109,7 @@ public interface IChannel {
       })
   @GetMapping("/count")
   long queryCount(
-      @Parameter(description = SEARCH_PARAM_DESCRIPTION) @RequestParam
+      @Parameter(description = SEARCH_PARAM_REFERENCE) @RequestParam
           MultiValueMap<String, String> allRequestParams);
 
   @Operation(
@@ -123,7 +133,11 @@ public interface IChannel {
 
   @Operation(
       summary = "Create or replace a channel",
-      description = "Create or replace a channel instance identified by the payload.",
+      description =
+          "Create or replace a channel using the payload's name, properties, and tags. "
+              + "If the path names an existing channel and the payload supplies a different name, "
+              + "the old channel is removed. The caller must belong to the supplied owner group "
+              + "and, when replacing a channel, to its current owner group. Admin bypasses these checks.",
       operationId = "createOrReplaceChannel",
       tags = {"Channel"})
   @ApiResponses(
@@ -155,7 +169,19 @@ public interface IChannel {
 
   @Operation(
       summary = "Create or replace multiple channels",
-      description = "Create or replace multiple channel instances.",
+      description =
+          "Create or replace each channel by its payload name. Unlike the single-channel operation, "
+              + "this cannot rename a channel and retains existing owners.",
+      requestBody =
+          @io.swagger.v3.oas.annotations.parameters.RequestBody(
+              content =
+                  @Content(
+                      mediaType = "application/json",
+                      examples =
+                          @ExampleObject(
+                              name = "ChannelList",
+                              value =
+                                  "[{\"name\":\"foo\",\"owner\":\"admin\",\"properties\":[],\"tags\":[]}]"))),
       operationId = "createOrReplaceChannels",
       tags = {"Channel"})
   @ApiResponses(
@@ -184,12 +210,15 @@ public interface IChannel {
             content = @Content(schema = @Schema(implementation = ResponseStatusException.class)))
       })
   @PutMapping
-  Iterable<ChannelDto> create(@RequestBody Iterable<ChannelDto> channels);
+  Iterable<ChannelDto> create(@RequestBody List<ChannelDto> channels);
 
   @Operation(
       summary = "Update a channel",
       description =
-          "Merge properties and tags of the channel identified by the payload into an existing channel.",
+          "Merge the supplied properties and tags into the channel named by the path. "
+              + "Omitted properties and tags are retained. The payload can rename the channel "
+              + "or change its owner. If the path names no existing channel, create one from the payload. "
+              + "The ownership checks are the same as for Create or replace a channel.",
       operationId = "updateChannel",
       tags = {"Channel"})
   @ApiResponses(
@@ -222,7 +251,18 @@ public interface IChannel {
   @Operation(
       summary = "Update multiple channels",
       description =
-          "Merge properties and tags of the channels identified by the payload into existing channels.",
+          "Merge properties and tags as in Update a channel, matching each channel by its payload name. "
+              + "The bulk operation cannot rename channels or change existing owners.",
+      requestBody =
+          @io.swagger.v3.oas.annotations.parameters.RequestBody(
+              content =
+                  @Content(
+                      mediaType = "application/json",
+                      examples =
+                          @ExampleObject(
+                              name = "ChannelList",
+                              value =
+                                  "[{\"name\":\"foo\",\"owner\":\"admin\",\"properties\":[],\"tags\":[]}]"))),
       operationId = "updateChannels",
       tags = {"Channel"})
   @ApiResponses(
@@ -230,7 +270,9 @@ public interface IChannel {
         @ApiResponse(
             responseCode = "200",
             description = "The updated channels",
-            content = @Content(schema = @Schema(implementation = ChannelDto.class))),
+            content =
+                @Content(
+                    array = @ArraySchema(schema = @Schema(implementation = ChannelDto.class)))),
         @ApiResponse(
             responseCode = "400",
             description = "Invalid request",
@@ -249,11 +291,13 @@ public interface IChannel {
             content = @Content(schema = @Schema(implementation = ResponseStatusException.class)))
       })
   @PostMapping()
-  Iterable<ChannelDto> update(@RequestBody Iterable<ChannelDto> channels);
+  Iterable<ChannelDto> update(@RequestBody List<ChannelDto> channels);
 
   @Operation(
       summary = "Delete a channel",
-      description = "Delete a channel instance identified by its name.",
+      description =
+          "Delete the named channel and all of its properties and tags. "
+              + "The caller must belong to the channel's owner group; Admin bypasses this ownership restriction.",
       operationId = "deleteChannel",
       tags = {"Channel"})
   @ApiResponses(
