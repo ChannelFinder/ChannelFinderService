@@ -12,7 +12,7 @@ master_doc = 'index'
 pygments_style = 'tango'
 add_function_parentheses = True
 
-extensions = ['sphinx.ext.autodoc' ]
+extensions = ['sphinx.ext.autodoc', 'sphinxcontrib.openapi']
 
 templates_path = ['_templates']
 exclude_trees = ['.build']
