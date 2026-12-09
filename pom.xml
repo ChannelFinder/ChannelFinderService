@@ -619,6 +619,75 @@
                     <failOnNoGitDirectory>false</failOnNoGitDirectory>
                 </configuration>
             </plugin>
+
+            <plugin>
+                <groupId>io.github.kbuntrock</groupId>
+                <artifactId>openapi-maven-plugin</artifactId>
+                <version>1.35.0</version>
+                <executions>
+                    <execution>
+                        <id>documentation</id>
+                        <phase>install</phase>
+                        <goals>
+                            <goal>documentation</goal>
+                        </goals>
+                    </execution>
+                </executions>
+                <configuration>
+                    <!-- This section defines the general configuration, which can be overriden for each generated document. -->
+                    <apiConfiguration>
+                        <library>SPRING_MVC</library> <!-- SPRING_MVC is the default value. Here this tag could be deleted. Other possible values are JAKARTA_RS and JAVAX_RS -->
+                        <fileFormat>json</fileFormat>
+                        <freeFields>{"servers":[{"url":"/"}]}</freeFields>
+                        <tagAnnotations> <!-- Only useful if you use Spring MVC -->
+                            <!-- RestController is the default value, but can be replaced by RequestMapping -->
+                            <annotation>RestController</annotation>
+                        </tagAnnotations>
+                    </apiConfiguration>
+                    <!-- This section defines which folders contains the source code to be read to extract the javadoc. -->
+                    <javadocConfiguration>
+                        <scanLocations>
+                            <!-- Other 'location' tag can be added to reference javadoc in other modules. -->
+                            <!-- Path is relative to the project root path. -->
+                            <location>src/main/java</location>
+                        </scanLocations>
+                    </javadocConfiguration>
+                    <!-- This section defines a list of documentations to generate. In this exemple, only one is generated. -->
+                    <apis>
+                        <api>
+                            <locations>
+                                <!-- Replace here by a package relevant for your project. -->
+                                <location>org.phoebus.channelfinder</location>
+                            </locations>
+                        </api>
+                    </apis>
+                </configuration>
+            </plugin>
+            <!-- Static scanning does not evaluate Spring expressions in request mappings. -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-antrun-plugin</artifactId>
+                <version>3.2.0</version>
+                <executions>
+                    <execution>
+                        <id>resolve-openapi-service-root</id>
+                        <phase>install</phase>
+                        <goals>
+                            <goal>run</goal>
+                        </goals>
+                        <configuration>
+                            <target>
+                                <!-- Keep in sync with LegacyApiProperties.DEFAULT_ROOT. -->
+                                <replace file="${project.build.directory}/spec-open-api.json"
+                                         encoding="UTF-8"
+                                         token="&quot;/#{@legacyApiProperties.serviceRoot}"
+                                         value="&quot;/ChannelFinder"
+                                         failOnNoReplacements="true"/>
+                            </target>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
         </plugins>
         <!-- <finalName>${artifactId}-${git.commit.id.abbrev}</finalName> -->
     </build>
