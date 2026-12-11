@@ -3,9 +3,11 @@ package org.phoebus.channelfinder.web.v0.api;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.ArraySchema;
 import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.ExampleObject;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import java.util.List;
 import org.phoebus.channelfinder.web.v0.dto.TagDto;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -20,7 +22,8 @@ public interface ITag {
 
   @Operation(
       summary = "List all tags",
-      description = "Retrieve the list of all tags in the database.",
+      description =
+          "List tag definitions without their channel memberships. Use Get tag by name to include them.",
       operationId = "listTags",
       tags = {"Tag"})
   @ApiResponses(
@@ -40,7 +43,9 @@ public interface ITag {
 
   @Operation(
       summary = "Get tag by name",
-      description = "Retrieve a tag by its name. Optionally include its channels.",
+      description =
+          "Get a tag and its associated channels by case-insensitive name. "
+              + "Set withChannels=false to omit the channel list.",
       operationId = "getTagByName",
       tags = {"Tag"})
   @ApiResponses(
@@ -61,7 +66,10 @@ public interface ITag {
 
   @Operation(
       summary = "Create or update a tag",
-      description = "Create and exclusively update the tag identified by the path parameter.",
+      description =
+          "Create or replace the named tag. If the payload includes channels, "
+              + "associate the tag exclusively with those channels and remove it from channels omitted from the list. "
+              + "The caller must belong to the tag's owner group; Admin bypasses this ownership restriction.",
       operationId = "createOrUpdateTag",
       tags = {"Tag"})
   @ApiResponses(
@@ -92,7 +100,18 @@ public interface ITag {
 
   @Operation(
       summary = "Create multiple tags",
-      description = "Create multiple tags in a single request.",
+      description =
+          "Use the same channel replacement rules as Create or update a tag for each item in the array. "
+              + "Existing owners are retained.",
+      requestBody =
+          @io.swagger.v3.oas.annotations.parameters.RequestBody(
+              content =
+                  @Content(
+                      mediaType = "application/json",
+                      examples =
+                          @ExampleObject(
+                              name = "TagList",
+                              value = "[{\"name\":\"foo\",\"owner\":\"admin\"}]"))),
       operationId = "createMultipleTags",
       tags = {"Tag"})
   @ApiResponses(
@@ -120,11 +139,13 @@ public interface ITag {
             content = @Content(schema = @Schema(implementation = ResponseStatusException.class)))
       })
   @PutMapping()
-  Iterable<TagDto> create(@RequestBody Iterable<TagDto> tags);
+  Iterable<TagDto> create(@RequestBody List<TagDto> tags);
 
   @Operation(
       summary = "Add tag to a single channel",
-      description = "Add the tag identified by tagName to the channel identified by channelName.",
+      description =
+          "Add the named tag to one channel. "
+              + "The caller must belong to the tag's owner group; Admin bypasses this restriction.",
       operationId = "addTagToChannel",
       tags = {"Tag"})
   @ApiResponses(
@@ -157,7 +178,9 @@ public interface ITag {
   @Operation(
       summary = "Update a tag",
       description =
-          "Update the tag identified by the path parameter, adding it to all channels in the payload.",
+          "Add the named tag to channels in its payload. Existing channel memberships are retained. "
+              + "Changing the tag name or owner requires membership in both old and new owner groups. "
+              + "The caller must belong to the tag's owner group; Admin bypasses these restrictions.",
       operationId = "updateTag",
       tags = {"Tag"})
   @ApiResponses(
@@ -189,7 +212,17 @@ public interface ITag {
   @Operation(
       summary = "Update multiple tags",
       description =
-          "Update multiple tags and all appropriate channels. The operation will fail if any of the specified channels do not exist.",
+          "As with Update a tag, add the supplied memberships without removing existing ones. "
+              + "The bulk operation retains existing owners and fails if a specified channel does not exist.",
+      requestBody =
+          @io.swagger.v3.oas.annotations.parameters.RequestBody(
+              content =
+                  @Content(
+                      mediaType = "application/json",
+                      examples =
+                          @ExampleObject(
+                              name = "TagList",
+                              value = "[{\"name\":\"foo\",\"owner\":\"admin\",\"channels\":[]}]"))),
       operationId = "updateMultipleTags",
       tags = {"Tag"})
   @ApiResponses(
@@ -217,11 +250,13 @@ public interface ITag {
             content = @Content(schema = @Schema(implementation = ResponseStatusException.class)))
       })
   @PostMapping()
-  Iterable<TagDto> update(@RequestBody Iterable<TagDto> tags);
+  Iterable<TagDto> update(@RequestBody List<TagDto> tags);
 
   @Operation(
       summary = "Delete a tag",
-      description = "Delete the tag identified by the path parameter from all channels.",
+      description =
+          "Remove the named tag from all channels. The caller must belong to the tag's owner group; "
+              + "Admin bypasses this restriction.",
       operationId = "deleteTag",
       tags = {"Tag"})
   @ApiResponses(
@@ -250,7 +285,8 @@ public interface ITag {
   @Operation(
       summary = "Delete tag from a channel",
       description =
-          "Delete the tag identified by tagName from the channel identified by channelName.",
+          "Remove the named tag from one channel. "
+              + "The caller must belong to the tag's owner group; Admin bypasses this restriction.",
       operationId = "deleteTagFromChannel",
       tags = {"Tag"})
   @ApiResponses(

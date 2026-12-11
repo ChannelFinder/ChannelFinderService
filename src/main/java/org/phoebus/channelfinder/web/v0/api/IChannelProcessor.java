@@ -1,6 +1,6 @@
 package org.phoebus.channelfinder.web.v0.api;
 
-import static org.phoebus.channelfinder.common.CFResourceDescriptors.SEARCH_PARAM_DESCRIPTION;
+import static org.phoebus.channelfinder.common.CFResourceDescriptors.SEARCH_PARAM_REFERENCE;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -16,6 +16,7 @@ import org.springframework.util.MultiValueMap;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -23,7 +24,7 @@ public interface IChannelProcessor {
 
   @Operation(
       summary = "Get processor count",
-      description = "Returns the number of channel processors.",
+      description = "Return the number of registered processors.",
       operationId = "getProcessorCount",
       tags = {"ChannelProcessor"})
   @ApiResponses(
@@ -38,7 +39,7 @@ public interface IChannelProcessor {
 
   @Operation(
       summary = "Get processor info",
-      description = "Returns information about all channel processors.",
+      description = "Return information about every registered processor.",
       operationId = "getProcessorInfo",
       tags = {"ChannelProcessor"})
   @ApiResponses(
@@ -57,7 +58,10 @@ public interface IChannelProcessor {
 
   @Operation(
       summary = "Process all channels",
-      description = "Manually trigger processing on all channels in ChannelFinder.",
+      description =
+          "Submit all channels to enabled processors. Requires the Admin role. "
+              + "Returns the number of channels selected for asynchronous processing, "
+              + "not the number successfully processed.",
       operationId = "processAllChannels",
       tags = {"ChannelProcessor"})
   @ApiResponses(
@@ -76,7 +80,9 @@ public interface IChannelProcessor {
 
   @Operation(
       summary = "Process channels by query",
-      description = "Manually trigger processing on channels matching the given query.",
+      description =
+          "Like Process all channels, but only submits matching channels and does not require the Admin role. "
+              + "Authentication is required.",
       operationId = "processChannelsByQuery",
       tags = {"ChannelProcessor"})
   @ApiResponses(
@@ -88,13 +94,24 @@ public interface IChannelProcessor {
       })
   @PutMapping("/process/query")
   long processChannels(
-      @Parameter(description = SEARCH_PARAM_DESCRIPTION) @RequestParam
+      @Parameter(description = SEARCH_PARAM_REFERENCE) @RequestParam
           MultiValueMap<String, String> allRequestParams);
 
+  @Operation(
+      summary = "Process supplied channels",
+      description =
+          "Submit the channels in the JSON request body to enabled processors for asynchronous processing. "
+              + "Requires authentication.",
+      tags = {"ChannelProcessor"})
   @PutMapping("/process/channels")
-  void processChannels(List<ChannelDto> channels);
+  void processChannels(@RequestBody List<ChannelDto> channels);
 
-  @Operation(summary = "Set if the processor is enabled or not")
+  @Operation(
+      summary = "Enable or disable a processor",
+      description =
+          "Set a registered processor's enabled state. The enabled query parameter defaults to true. "
+              + "Requires authentication.",
+      tags = {"ChannelProcessor"})
   @PutMapping(
       value = "/processor/{processorName}/enabled",
       produces = {"application/json"},

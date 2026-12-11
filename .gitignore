@@ -1,6 +1,7 @@
 ### Build and Compilation ###
 /target/
 /bin/
+**/bin/
 
 ### Editor ###
 .settings/

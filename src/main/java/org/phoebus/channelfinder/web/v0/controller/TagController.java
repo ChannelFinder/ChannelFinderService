@@ -1,5 +1,7 @@
 package org.phoebus.channelfinder.web.v0.controller;
 
+import io.swagger.v3.oas.annotations.tags.Tag;
+import java.util.List;
 import org.phoebus.channelfinder.service.TagService;
 import org.phoebus.channelfinder.web.v0.api.ITag;
 import org.phoebus.channelfinder.web.v0.dto.TagDto;
@@ -9,6 +11,15 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
+@Tag(
+    name = "Tag",
+    description =
+        "Tag resources under /{serviceRoot}/resources/tags are case-insensitive names owned by a group "
+            + "and may be associated with channels. "
+            + "A tag payload may include channels to set its membership; "
+            + "replacements can remove membership from channels omitted from the payload. "
+            + "Writes require authentication and TagMod or ChannelMod membership in the owning group; "
+            + "Admin overrides ownership checks.")
 @EnableAutoConfiguration
 @RequestMapping("#{@legacyApiProperties.serviceRoot}/resources/tags")
 public class TagController implements ITag {
@@ -35,7 +46,7 @@ public class TagController implements ITag {
   }
 
   @Override
-  public Iterable<TagDto> create(Iterable<TagDto> tags) {
+  public Iterable<TagDto> create(List<TagDto> tags) {
     return TagMapper.toDtos(tagService.create(TagMapper.toDomains(tags)));
   }
 
@@ -50,7 +61,7 @@ public class TagController implements ITag {
   }
 
   @Override
-  public Iterable<TagDto> update(Iterable<TagDto> tags) {
+  public Iterable<TagDto> update(List<TagDto> tags) {
     return TagMapper.toDtos(tagService.update(TagMapper.toDomains(tags)));
   }
 

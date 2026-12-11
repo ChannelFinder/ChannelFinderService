@@ -4,10 +4,17 @@ build:
   os: "ubuntu-22.04"
   tools:
     python: "3.12"
+  apt_packages:
+    - openjdk-25-jdk
+  jobs:
+    pre_build:
+      - ./mvnw -B clean install -DskipTests -DskipITs
+      - mkdir -p src/site/sphinx/_static && cp target/spec-open-api.json src/site/sphinx/_static/openapi.json
 
 # Build from the docs/ directory with Sphinx
 sphinx:
   configuration: src/site/sphinx/conf.py
+
 
 # Explicitly set the version of Python and its requirements
 python:
