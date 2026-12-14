@@ -96,6 +96,14 @@ public class ChannelRepository implements CrudRepository<Channel, String> {
   /** Suffix of the lowercase subfields: {@code name.lc}, {@code properties.value.lc}, ... */
   private static final String LOWERCASE_SUBFIELD = ".lc";
 
+  /** Value of {@link #QUERY_FIELDS_META} from which the mapping has {@code name.wc}. */
+  private static final int NAME_WILDCARD_SUBFIELD = 2;
+
+  private static final String NAME_FIELD = "name";
+
+  /** The channel name as an Elasticsearch {@code wildcard} field. */
+  private static final String NAME_WILDCARD_FIELD = "name.wc";
+
   /**
    * Whether to use the query subfields of the channel index: {@code auto} uses the ones that the
    * mapping of the index says it has, {@code true} uses all of them and {@code false} none.
@@ -786,6 +794,10 @@ public class ChannelRepository implements CrudRepository<Channel, String> {
    *       finds them without visiting every term of the field.
    *   <li>A pattern without a wildcard is one value. A term query on the lowercase subfield looks
    *       it up directly (needs the lowercase subfields).
+   *   <li>A channel name pattern that is more than a prefix, such as {@code *word*}, goes to the
+   *       {@code wildcard} subfield of the name. It finds the candidates through an index of
+   *       n-grams; the keyword field has to test every name, or every name with the prefix (needs
+   *       the name wildcard subfield).
    *   <li>Everything else is a wildcard query on the field.
    * </ul>
    */
@@ -796,7 +808,24 @@ public class ChannelRepository implements CrudRepository<Channel, String> {
     if (isLiteral(pattern) && queryFieldsVersion() >= LOWERCASE_SUBFIELDS) {
       return TermQuery.of(t -> t.field(name + LOWERCASE_SUBFIELD).value(pattern))._toQuery();
     }
-    return WildcardQuery.of(w -> w.field(name).caseInsensitive(true).value(pattern))._toQuery();
+    String field =
+        NAME_FIELD.equals(name)
+                && !isPrefix(pattern)
+                && queryFieldsVersion() >= NAME_WILDCARD_SUBFIELD
+            ? NAME_WILDCARD_FIELD
+            : name;
+    return WildcardQuery.of(w -> w.field(field).caseInsensitive(true).value(pattern))._toQuery();
+  }
+
+  /**
+   * {@code abc*}: text and then only {@code *}. The keyword field answers this from one range of
+   * its sorted terms.
+   */
+  private static boolean isPrefix(String pattern) {
+    int star = pattern.indexOf('*');
+    return star > 0
+        && isLiteral(pattern.substring(0, star))
+        && pattern.substring(star).chars().allMatch(c -> c == '*');
   }
 
   /** No wildcard and no escape character: the pattern is the value itself. */
