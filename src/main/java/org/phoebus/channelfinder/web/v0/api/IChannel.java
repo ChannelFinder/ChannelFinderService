@@ -11,6 +11,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import java.util.List;
 import org.phoebus.channelfinder.web.v0.dto.ChannelDto;
+import org.phoebus.channelfinder.web.v0.dto.GroupCountDto;
 import org.phoebus.channelfinder.web.v0.dto.SearchResultDto;
 import org.springframework.util.MultiValueMap;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -99,6 +100,31 @@ public interface IChannel {
       })
   @GetMapping("/count")
   long queryCount(
+      @Parameter(description = SEARCH_PARAM_DESCRIPTION) @RequestParam
+          MultiValueMap<String, String> allRequestParams);
+
+  @Operation(
+      summary = "Count channels matching query, for each value of a property",
+      description =
+          "Get the number of channels matching the given query parameters, grouped by the value"
+              + " of one property (for example the number of channels of each IOC). The groups"
+              + " are sorted by size; ~size is the number of groups to return.",
+      operationId = "countChannelsByProperty",
+      tags = {"Channel"})
+  @ApiResponses(
+      value = {
+        @ApiResponse(
+            responseCode = "200",
+            description = "The number of matching channels for each value of the property",
+            content = @Content(schema = @Schema(implementation = GroupCountDto.class))),
+        @ApiResponse(
+            responseCode = "500",
+            description = "Error while trying to count the result for channel-query",
+            content = @Content(schema = @Schema(implementation = ResponseStatusException.class)))
+      })
+  @GetMapping("/count/{propertyName}")
+  GroupCountDto queryCountByProperty(
+      @PathVariable("propertyName") String propertyName,
       @Parameter(description = SEARCH_PARAM_DESCRIPTION) @RequestParam
           MultiValueMap<String, String> allRequestParams);
 

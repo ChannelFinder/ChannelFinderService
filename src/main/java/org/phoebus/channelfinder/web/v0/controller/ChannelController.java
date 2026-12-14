@@ -4,6 +4,7 @@ import java.util.List;
 import org.phoebus.channelfinder.service.ChannelService;
 import org.phoebus.channelfinder.web.v0.api.IChannel;
 import org.phoebus.channelfinder.web.v0.dto.ChannelDto;
+import org.phoebus.channelfinder.web.v0.dto.GroupCountDto;
 import org.phoebus.channelfinder.web.v0.dto.SearchResultDto;
 import org.phoebus.channelfinder.web.v0.mapper.ChannelMapper;
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
@@ -37,6 +38,18 @@ public class ChannelController implements IChannel {
   @Override
   public long queryCount(MultiValueMap<String, String> allRequestParams) {
     return channelService.queryCount(allRequestParams);
+  }
+
+  @Override
+  public GroupCountDto queryCountByProperty(
+      String propertyName, MultiValueMap<String, String> allRequestParams) {
+    var result = channelService.queryCountByProperty(propertyName, allRequestParams);
+    return new GroupCountDto(
+        result.property(),
+        result.channels(),
+        result.withProperty(),
+        result.other(),
+        result.counts());
   }
 
   @Override

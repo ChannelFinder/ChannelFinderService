@@ -333,6 +333,33 @@ Method: GET    Returns: long    Required Role: None
 
 Returns a count of the number of channels which match a given query.
 
+Query Count by Property
+"""""""""""""""""""""""
+
+**.../channels/count/<property>?prop1=patt1&prop2=patt2&~tag=patt3&~name=patt4...**
+
+Method: GET    Returns: GroupCount    Required Role: None
+
+Returns the number of channels which match a given query, for each value of the
+given property. For example, **.../channels/count/iocName?~name=SR:C01*** returns
+the number of matching channels of each IOC:
+
+.. code-block:: json
+
+    {
+      "property": "iocName",
+      "channels": 1200,
+      "withProperty": 1180,
+      "other": 0,
+      "counts": {"ioc-a": 700, "ioc-b": 480}
+    }
+
+"channels" is the number of channels that match the query and "withProperty" how
+many of them have the property. The groups are sorted by size. "~size" is the
+number of groups to return (default and maximum: the query size limit); "other"
+is the number of channels in the groups that were left out. The property name
+must be given exactly; it is not a pattern.
+
 Query Combined
 """""""""""
 

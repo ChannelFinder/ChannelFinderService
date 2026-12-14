@@ -7,6 +7,9 @@ import co.elastic.clients.elasticsearch._types.FieldValue;
 import co.elastic.clients.elasticsearch._types.Refresh;
 import co.elastic.clients.elasticsearch._types.Result;
 import co.elastic.clients.elasticsearch._types.SortOptions;
+import co.elastic.clients.elasticsearch._types.aggregations.Aggregate;
+import co.elastic.clients.elasticsearch._types.aggregations.StringTermsAggregate;
+import co.elastic.clients.elasticsearch._types.aggregations.StringTermsBucket;
 import co.elastic.clients.elasticsearch._types.query_dsl.BoolQuery;
 import co.elastic.clients.elasticsearch._types.query_dsl.DisMaxQuery;
 import co.elastic.clients.elasticsearch._types.query_dsl.IdsQuery;
@@ -36,6 +39,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -55,6 +59,7 @@ import org.phoebus.channelfinder.common.TextUtil;
 import org.phoebus.channelfinder.configuration.ElasticConfig;
 import org.phoebus.channelfinder.configuration.LegacyApiProperties;
 import org.phoebus.channelfinder.entity.Channel;
+import org.phoebus.channelfinder.entity.GroupCount;
 import org.phoebus.channelfinder.entity.Property;
 import org.phoebus.channelfinder.entity.Scroll;
 import org.phoebus.channelfinder.entity.SearchResult;
@@ -758,6 +763,75 @@ public class ChannelRepository implements CrudRepository<Channel, String> {
 
   private static Query getSingleValueQuery(String name, String pattern) {
     return WildcardQuery.of(w -> w.field(name).caseInsensitive(true).value(pattern))._toQuery();
+  }
+
+  /**
+   * Count the channels that match a query, grouped by the value of one property.
+   *
+   * @param propertyName the property to group by (exact name)
+   * @param searchParameters channel search parameters; {@code ~size} is the number of groups
+   * @return the number of matching channels for each value of the property, largest group first
+   */
+  public GroupCount countByPropertyValue(
+      String propertyName, MultiValueMap<String, String> searchParameters) {
+    BuiltQuery builtQuery = getBuiltQuery(searchParameters);
+    int groups =
+        searchParameters.containsKey("~size")
+            ? builtQuery.size
+            : esService.getES_MAX_RESULT_WINDOW_SIZE();
+    if (groups < 1 || groups > esService.getES_MAX_RESULT_WINDOW_SIZE()) {
+      throw new ChannelValidationException(
+          MessageFormat.format(
+              TextUtil.COUNT_FAILED_CAUSE,
+              searchParameters,
+              "~size must be between 1 and " + esService.getES_MAX_RESULT_WINDOW_SIZE()));
+    }
+    try {
+      SearchResponse<Void> response =
+          client.search(
+              b ->
+                  b.index(esService.getES_CHANNEL_INDEX())
+                      .query(builtQuery.boolQuery.build()._toQuery())
+                      .size(0)
+                      .trackTotalHits(t -> t.enabled(true))
+                      .aggregations(
+                          "properties",
+                          a ->
+                              a.nested(n -> n.path("properties"))
+                                  .aggregations(
+                                      "property",
+                                      f ->
+                                          f.filter(
+                                                  q ->
+                                                      q.term(
+                                                          t ->
+                                                              t.field(PROPERTY_NAME_FIELD)
+                                                                  .value(propertyName)))
+                                              .aggregations(
+                                                  "values",
+                                                  v ->
+                                                      v.terms(
+                                                          t ->
+                                                              t.field("properties.value")
+                                                                  .size(groups))))),
+              Void.class);
+      Aggregate property =
+          response.aggregations().get("properties").nested().aggregations().get("property");
+      StringTermsAggregate values = property.filter().aggregations().get("values").sterms();
+      Map<String, Long> counts = new LinkedHashMap<>();
+      for (StringTermsBucket bucket : values.buckets().array()) {
+        counts.put(bucket.key().stringValue(), bucket.docCount());
+      }
+      long total = response.hits().total() == null ? 0 : response.hits().total().value();
+      Long other = values.sumOtherDocCount();
+      return new GroupCount(
+          propertyName, total, property.filter().docCount(), other == null ? 0 : other, counts);
+    } catch (ElasticsearchException | IOException e) {
+      String message =
+          MessageFormat.format(TextUtil.COUNT_FAILED_CAUSE, searchParameters, e.getMessage());
+      logger.log(Level.SEVERE, message, e);
+      throw new RepositoryException(message, e);
+    }
   }
 
   private record BuiltQuery(
