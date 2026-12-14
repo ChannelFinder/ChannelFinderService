@@ -86,6 +86,26 @@ HTTP Config
 
     elasticsearch.create.indices - true/false to enable Channel Finder to automatically create elastic search indicies
 
+    elasticsearch.channel.query_fields - auto/true/false. A channel index that Channel Finder creates has extra subfields that make searches cheaper (see :ref:`query-subfields`). With auto (the default) they are used when the mapping of the index says it has them, so an index created by an older version keeps working. true uses them without looking, false never uses them.
+
+.. _query-subfields:
+
+Query subfields of the channel index
+""""""""""""""""""""""""""""""""""""
+Channel Finder searches are case-insensitive patterns. To make a search for an exact
+value cheap, the mapping of a channel index that Channel Finder creates has a lowercase
+copy of each searched field as a subfield (``name.lc``, ``properties.name.lc``,
+``properties.value.lc``, ``tags.name.lc``), and says so in its ``_meta``
+(``"cf_query_fields": 1``).
+
+An index that was created by an older version does not have the subfields. It keeps
+working and is searched the way it was before. To get the subfields for an existing index:
+
+1. Stop the writers (for example RecCeiver), or be ready to send their updates again.
+2. Create a new index with the mapping ``channel_mapping.json`` of this version.
+3. Copy the channels with the Elasticsearch ``_reindex`` API from the old index to the new one.
+4. Set ``elasticsearch.channel.index`` to the new index and restart Channel Finder.
+
 SSL Config
 """"""""""
 
