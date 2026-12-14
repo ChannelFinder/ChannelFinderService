@@ -13,6 +13,7 @@ import co.elastic.clients.elasticsearch._types.query_dsl.ExistsQuery;
 import co.elastic.clients.elasticsearch._types.query_dsl.IdsQuery;
 import co.elastic.clients.elasticsearch._types.query_dsl.NestedQuery;
 import co.elastic.clients.elasticsearch._types.query_dsl.Query;
+import co.elastic.clients.elasticsearch._types.query_dsl.TermQuery;
 import co.elastic.clients.elasticsearch._types.query_dsl.WildcardQuery;
 import co.elastic.clients.elasticsearch.core.BulkRequest;
 import co.elastic.clients.elasticsearch.core.BulkResponse;
@@ -27,6 +28,7 @@ import co.elastic.clients.elasticsearch.core.SearchRequest;
 import co.elastic.clients.elasticsearch.core.SearchResponse;
 import co.elastic.clients.elasticsearch.core.bulk.BulkResponseItem;
 import co.elastic.clients.elasticsearch.core.search.Hit;
+import co.elastic.clients.elasticsearch.indices.get_mapping.IndexMappingRecord;
 import co.elastic.clients.json.JsonData;
 import co.elastic.clients.json.jackson.JacksonJsonpMapper;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -84,6 +86,24 @@ public class ChannelRepository implements CrudRepository<Channel, String> {
 
   @Value("${repository.chunk.size:10000}")
   private int chunkSize;
+
+  /** Name in {@code _meta} of the channel mapping that says which query subfields it has. */
+  private static final String QUERY_FIELDS_META = "cf_query_fields";
+
+  /** Value of {@link #QUERY_FIELDS_META} from which the mapping has the lowercase subfields. */
+  private static final int LOWERCASE_SUBFIELDS = 1;
+
+  /** Suffix of the lowercase subfields: {@code name.lc}, {@code properties.value.lc}, ... */
+  private static final String LOWERCASE_SUBFIELD = ".lc";
+
+  /**
+   * Whether to use the query subfields of the channel index: {@code auto} uses the ones that the
+   * mapping of the index says it has, {@code true} uses all of them and {@code false} none.
+   */
+  @Value("${elasticsearch.channel.query_fields:auto}")
+  private String queryFieldsMode = "auto";
+
+  private volatile Integer queryFieldsVersion;
 
   public ChannelRepository(
       ElasticConfig esService,
@@ -641,7 +661,7 @@ public class ChannelRepository implements CrudRepository<Channel, String> {
     return new BuiltQuery(boolQuery, size, from, searchAfter, trackTotalHits);
   }
 
-  private static Query calculatePropertiesQuery(
+  private Query calculatePropertiesQuery(
       Map.Entry<String, List<String>> parameter,
       String valueSplitPattern,
       String key,
@@ -679,7 +699,7 @@ public class ChannelRepository implements CrudRepository<Channel, String> {
     }
   }
 
-  private static BoolQuery calculatePropertyQuery(String key, boolean isNot, String pattern) {
+  private BoolQuery calculatePropertyQuery(String key, boolean isNot, String pattern) {
     BoolQuery bq;
     if (isNot) {
       if (pattern.trim().equals("*")) {
@@ -725,7 +745,7 @@ public class ChannelRepository implements CrudRepository<Channel, String> {
     return size;
   }
 
-  private static void addTagsQuery(
+  private void addTagsQuery(
       Map.Entry<String, List<String>> parameter,
       String valueSplitPattern,
       boolean isNot,
@@ -746,7 +766,7 @@ public class ChannelRepository implements CrudRepository<Channel, String> {
     }
   }
 
-  private static void addNameQuery(
+  private void addNameQuery(
       Map.Entry<String, List<String>> parameter,
       String valueSplitPattern,
       boolean isNot,
@@ -765,16 +785,69 @@ public class ChannelRepository implements CrudRepository<Channel, String> {
   }
 
   /**
-   * The query for one pattern on one field: a case-insensitive wildcard query.
+   * The query for one pattern on one field. Every form matches the same documents as a
+   * case-insensitive wildcard query on the field; they differ in what they cost.
    *
-   * <p>A pattern of only {@code *} matches every document that has the field. An exists query finds
-   * the same documents without visiting every term of the field.
+   * <ul>
+   *   <li>A pattern of only {@code *} matches every document that has the field. An exists query
+   *       finds them without visiting every term of the field.
+   *   <li>A pattern without a wildcard is one value. A term query on the lowercase subfield looks
+   *       it up directly (needs the lowercase subfields).
+   *   <li>Everything else is a wildcard query on the field.
+   * </ul>
    */
-  private static Query getSingleValueQuery(String name, String pattern) {
+  private Query getSingleValueQuery(String name, String pattern) {
     if (!pattern.isEmpty() && pattern.chars().allMatch(c -> c == '*')) {
       return ExistsQuery.of(e -> e.field(name))._toQuery();
     }
+    if (isLiteral(pattern) && queryFieldsVersion() >= LOWERCASE_SUBFIELDS) {
+      return TermQuery.of(t -> t.field(name + LOWERCASE_SUBFIELD).value(pattern))._toQuery();
+    }
     return WildcardQuery.of(w -> w.field(name).caseInsensitive(true).value(pattern))._toQuery();
+  }
+
+  /** No wildcard and no escape character: the pattern is the value itself. */
+  private static boolean isLiteral(String pattern) {
+    return pattern.indexOf('*') < 0 && pattern.indexOf('?') < 0 && pattern.indexOf('\\') < 0;
+  }
+
+  private int queryFieldsVersion() {
+    if ("true".equalsIgnoreCase(queryFieldsMode)) {
+      return Integer.MAX_VALUE;
+    }
+    if ("false".equalsIgnoreCase(queryFieldsMode)) {
+      return 0;
+    }
+    Integer version = queryFieldsVersion;
+    if (version == null) {
+      version = readQueryFieldsVersion();
+      queryFieldsVersion = version;
+    }
+    return version;
+  }
+
+  /**
+   * Reads which query subfields the channel index has. The index says so in {@code _meta} of its
+   * mapping; an index that was created before the subfields existed says nothing, which is 0.
+   */
+  private int readQueryFieldsVersion() {
+    String index = esService.getES_CHANNEL_INDEX();
+    int version = Integer.MAX_VALUE;
+    try {
+      for (IndexMappingRecord mapping :
+          client.indices().getMapping(g -> g.index(index)).result().values()) {
+        JsonData meta = mapping.mappings().meta().get(QUERY_FIELDS_META);
+        version = Math.min(version, meta == null ? 0 : meta.to(Integer.class));
+      }
+    } catch (IOException | RuntimeException e) {
+      logger.log(Level.WARNING, "Could not read the mapping of index " + index, e);
+      return 0;
+    }
+    int found = version == Integer.MAX_VALUE ? 0 : version;
+    logger.log(
+        Level.INFO,
+        () -> MessageFormat.format("Index {0} has query subfields version {1}", index, found));
+    return found;
   }
 
   private record BuiltQuery(
