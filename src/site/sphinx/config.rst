@@ -92,11 +92,16 @@ HTTP Config
 
 Query subfields of the channel index
 """"""""""""""""""""""""""""""""""""
-Channel Finder searches are case-insensitive patterns. To make a search for an exact
-value cheap, the mapping of a channel index that Channel Finder creates has a lowercase
-copy of each searched field as a subfield (``name.lc``, ``properties.name.lc``,
-``properties.value.lc``, ``tags.name.lc``), and says so in its ``_meta``
-(``"cf_query_fields": 1``).
+Channel Finder searches are case-insensitive patterns. The mapping of a channel index
+that Channel Finder creates has subfields that make two kinds of search cheap, and says
+which ones it has in its ``_meta`` (``"cf_query_fields": 2``):
+
+* a lowercase copy of each searched field (``name.lc``, ``properties.name.lc``,
+  ``properties.value.lc``, ``tags.name.lc``), for a search for an exact value
+  (``cf_query_fields`` 1 and up);
+* the channel name as an Elasticsearch ``wildcard`` field (``name.wc``), for a channel
+  name pattern that is more than a prefix, such as ``*word*`` (``cf_query_fields`` 2).
+  This field needs the default distribution of Elasticsearch.
 
 An index that was created by an older version does not have the subfields. It keeps
 working and is searched the way it was before. To get the subfields for an existing index:

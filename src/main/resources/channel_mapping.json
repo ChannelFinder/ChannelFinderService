@@ -1,7 +1,7 @@
 {
   "mappings": {
     "_meta": {
-      "cf_query_fields": 1
+      "cf_query_fields": 2
     },
     "properties": {
       "name": {
@@ -10,6 +10,9 @@
           "lc": {
             "type": "keyword",
             "normalizer": "lowercase"
+          },
+          "wc": {
+            "type": "wildcard"
           }
         }
       },

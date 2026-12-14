@@ -340,4 +340,25 @@ class ChannelQueryApiIT extends ApiTestBase {
     assertEquals(List.of(MNO_2, DEF_LOWER), query("~tag=BEAM"));
     assertEquals(List.of(DEF_UPPER, GHI, MNO_1), query("~tag!=Beam"));
   }
+
+  @Test
+  void namePatternCanStartWithAWildcard() {
+    assertEquals(List.of(MNO_1, MNO_2), query("~name=*o:00*"));
+    assertEquals(List.of(DEF_UPPER, MNO_1), query("~name=*:001"));
+    assertEquals(List.of(DEF_UPPER, DEF_LOWER), query("~name=?EF:00?"));
+    assertEquals(List.of(), query("~name=*nothing*"));
+  }
+
+  @Test
+  void namePatternCanHaveAWildcardInTheMiddle() {
+    assertEquals(List.of(GHI), query("~name=g*:*L"));
+    assertEquals(List.of(MNO_1, MNO_2), query("~name=MNO*00?"));
+    assertEquals(List.of(DEF_UPPER, MNO_1, MNO_2), query("~name=mno:*,*f:001"));
+  }
+
+  @Test
+  void namePatternWithAWildcardCombinesWithProperties() {
+    assertEquals(List.of(MNO_1), query("~name=*:00*&pvStatus=Active&area=north"));
+    assertEquals(List.of(DEF_LOWER), query("~name=*:00?&pvStatus!=*"));
+  }
 }
