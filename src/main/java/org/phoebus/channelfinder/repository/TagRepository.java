@@ -44,8 +44,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.data.repository.CrudRepository;
 import org.springframework.stereotype.Repository;
-import org.springframework.util.LinkedMultiValueMap;
-import org.springframework.util.MultiValueMap;
 
 // Jackson 2 required by elasticsearch-java 8.x JacksonJsonpMapper — migrate with ES 9
 
@@ -223,9 +221,7 @@ public class TagRepository implements CrudRepository<Tag, String> {
         Tag tag = response.source();
         logger.log(Level.CONFIG, () -> MessageFormat.format(TextUtil.TAG_FOUND, tag.getName()));
         if (withChannels) {
-          MultiValueMap<String, String> params = new LinkedMultiValueMap<>();
-          params.add("~tag", tag.getName());
-          tag.setChannels(channelRepository.search(params).channels());
+          tag.setChannels(channelRepository.findByTag(tag.getName(), null));
         }
         return Optional.of(tag);
       } else {
@@ -338,18 +334,11 @@ public class TagRepository implements CrudRepository<Tag, String> {
       if (response.result().equals(Result.Deleted)) {
         logger.log(Level.CONFIG, () -> MessageFormat.format(TextUtil.DELETE_TAG, tagName));
       }
-      MultiValueMap<String, String> params = new LinkedMultiValueMap<>();
-      params.add("~tag", tagName);
-      List<Channel> channels = channelRepository.search(params).channels();
+      List<Channel> channels = channelRepository.findByTag(tagName, null);
       while (!channels.isEmpty()) {
         BulkRequest.Builder br = new BulkRequest.Builder().refresh(Refresh.True);
         for (Channel channel : channels) {
-          // Or
-          channel.removeTag(
-              channel.getTags().stream()
-                  .filter(tag -> tagName.equalsIgnoreCase(tag.getName()))
-                  .findAny()
-                  .get());
+          channel.removeTag(new Tag(tagName, ""));
           br.operations(
               op ->
                   op.update(
@@ -374,8 +363,7 @@ public class TagRepository implements CrudRepository<Tag, String> {
           logger.log(Level.SEVERE, message, e);
           throw new RepositoryException(message);
         }
-        params.set("~search_after", channels.get(channels.size() - 1).getName());
-        channels = channelRepository.search(params).channels();
+        channels = channelRepository.findByTag(tagName, channels.getLast().getName());
       }
 
     } catch (ElasticsearchException | IOException e) {

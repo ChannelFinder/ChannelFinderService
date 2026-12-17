@@ -44,8 +44,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.data.repository.CrudRepository;
 import org.springframework.stereotype.Repository;
-import org.springframework.util.LinkedMultiValueMap;
-import org.springframework.util.MultiValueMap;
 
 // Jackson 2 required by elasticsearch-java 8.x JacksonJsonpMapper — migrate with ES 9
 
@@ -233,9 +231,7 @@ public class PropertyRepository implements CrudRepository<Property, String> {
         logger.log(
             Level.CONFIG, () -> MessageFormat.format(TextUtil.PROPERTY_FOUND, property.getName()));
         if (withChannels) {
-          MultiValueMap<String, String> params = new LinkedMultiValueMap<>();
-          params.add(property.getName(), "*");
-          property.setChannels(channelRepository.search(params).channels());
+          property.setChannels(channelRepository.findByProperty(property.getName(), null));
         }
         return Optional.of(property);
       } else {
@@ -353,17 +349,11 @@ public class PropertyRepository implements CrudRepository<Property, String> {
       }
 
       // Remove the Property from Channels
-      MultiValueMap<String, String> params = new LinkedMultiValueMap<>();
-      params.add(propertyName, "*");
-      List<Channel> channels = channelRepository.search(params).channels();
-      while (channels.size() > 0) {
+      List<Channel> channels = channelRepository.findByProperty(propertyName, null);
+      while (!channels.isEmpty()) {
         BulkRequest.Builder br = new BulkRequest.Builder().refresh(Refresh.True);
         for (Channel channel : channels) {
-          channel.removeProperty(
-              channel.getProperties().stream()
-                  .filter(prop -> propertyName.equalsIgnoreCase(prop.getName()))
-                  .findAny()
-                  .get());
+          channel.removeProperty(new Property(propertyName, ""));
           br.operations(
               op ->
                   op.update(
@@ -390,8 +380,7 @@ public class PropertyRepository implements CrudRepository<Property, String> {
           logger.log(Level.SEVERE, message, e);
           throw new RepositoryException(message);
         }
-        params.set("~search_after", channels.get(channels.size() - 1).getName());
-        channels = channelRepository.search(params).channels();
+        channels = channelRepository.findByProperty(propertyName, channels.getLast().getName());
       }
     } catch (ElasticsearchException | IOException e) {
       String message = MessageFormat.format(TextUtil.FAILED_TO_DELETE_PROPERTY, propertyName);

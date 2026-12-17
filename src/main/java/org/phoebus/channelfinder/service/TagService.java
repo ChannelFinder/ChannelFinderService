@@ -149,7 +149,7 @@ public class TagService {
       channels = existingTag.get().getChannels();
       newTag = existingTag.get();
       newTag.setOwner(tag.getOwner());
-      if (!tag.getName().equalsIgnoreCase(existingTag.get().getName())) {
+      if (!tag.getName().equals(existingTag.get().getName())) {
         oldName = existingTag.get().getName();
         newTag.setName(tag.getName());
       }

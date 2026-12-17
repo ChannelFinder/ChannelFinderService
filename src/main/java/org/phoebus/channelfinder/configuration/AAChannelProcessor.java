@@ -200,7 +200,7 @@ public class AAChannelProcessor implements ChannelProcessor {
 
   private Optional<Property> findProperty(Channel channel, String propertyName) {
     return channel.getProperties().stream()
-        .filter(p -> propertyName.equalsIgnoreCase(p.getName()))
+        .filter(p -> propertyName.equals(p.getName()))
         .findFirst();
   }
 
