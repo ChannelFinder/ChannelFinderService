@@ -284,4 +284,45 @@ class ChannelQueryApiIT extends ApiTestBase {
     assertEquals(List.of(DEF_UPPER, GHI), names(tracked.json().get("channels")));
     assertEquals(5, tracked.json().get("count").asLong());
   }
+
+  @Test
+  void starMatchesEveryChannelThatHasTheProperty() {
+    assertEquals(List.of(DEF_UPPER, MNO_1, MNO_2), query("pvStatus=*"));
+    assertEquals(List.of(MNO_1), query("pvStatus=*&number=001&~name=MNO*"));
+    assertEquals(List.of(GHI, DEF_LOWER), query("pvStatus!=*"));
+  }
+
+  @Test
+  void starMatchesEveryChannelThatHasATag() {
+    assertEquals(List.of(MNO_1, MNO_2, DEF_LOWER), query("~tag=*"));
+  }
+
+  @Test
+  void starMatchesEveryChannelName() {
+    assertEquals(List.of(DEF_UPPER, GHI, MNO_1, MNO_2, DEF_LOWER), query("~name=*"));
+    assertEquals(List.of(DEF_UPPER, GHI, MNO_1, MNO_2, DEF_LOWER), query("~name=**"));
+  }
+
+  @Test
+  void exactNameMatchesInAnyCase() {
+    assertEquals(List.of(DEF_UPPER), query("~name=def:001"));
+    assertEquals(List.of(DEF_LOWER), query("~name=DEF:003"));
+    assertEquals(List.of(DEF_UPPER, MNO_2), query("~name=mno:002,DEF:001"));
+    assertEquals(List.of(), query("~name=DEF:00"));
+  }
+
+  @Test
+  void exactPropertyNameAndValueMatchInAnyCase() {
+    assertEquals(List.of(DEF_UPPER, DEF_LOWER), query("area=SOUTH"));
+    assertEquals(List.of(DEF_UPPER, DEF_LOWER), query("AREA=south"));
+    assertEquals(List.of(MNO_1), query("area=north&pvstatus=active"));
+    // a channel without the property (GHI) does not match a negated value
+    assertEquals(List.of(DEF_UPPER, DEF_LOWER), query("area!=NORTH"));
+  }
+
+  @Test
+  void exactTagMatchesInAnyCase() {
+    assertEquals(List.of(MNO_2, DEF_LOWER), query("~tag=BEAM"));
+    assertEquals(List.of(DEF_UPPER, GHI, MNO_1), query("~tag!=Beam"));
+  }
 }
