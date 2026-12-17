@@ -11,9 +11,12 @@ import static org.phoebus.channelfinder.api.v0.ApiJson.withTags;
 import java.util.List;
 import java.util.stream.IntStream;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.junitpioneer.jupiter.ExpectedToFail;
+import org.opentest4j.AssertionFailedError;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
@@ -105,10 +108,14 @@ class ChannelQueryApiIT extends ApiTestBase {
   }
 
   @Test
-  void negatedNameIsNotNegated() {
-    // `~name!=` is easy to read as a negation, as `~tag!=` and `prop!=` are. The code strips the
-    // `!` but does not apply it to names, so only GHI:JKL is returned.
-    assertEquals(List.of(GHI), query("~name!=GHI:JKL"));
+  @Tag("known-defect")
+  @ExpectedToFail(
+      value =
+          "`~name!=` returns the channels that match the name, but `~tag!=` and `prop!=` negate",
+      withExceptions = AssertionFailedError.class)
+  void negatedNameIsNegated() {
+    // today: returns only GHI:JKL
+    assertEquals(List.of(DEF_UPPER, MNO_1, MNO_2, DEF_LOWER), query("~name!=GHI:JKL"));
   }
 
   @Test
