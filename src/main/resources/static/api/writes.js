@@ -30,8 +30,6 @@ import { plural } from "../shared.js";
 
 // A delete that touches more channels than this has to be confirmed by typing.
 const TYPE_TO_CONFIRM_FROM = 100;
-// The server answers 400 to a request path with an encoded `/` or `%` in it.
-const NOT_IN_PATHS = /[/%]/;
 const NOT_UNDONE = "This can't be undone.";
 
 /** The edits of the selected channels that name a tag or a property. */
@@ -46,13 +44,6 @@ const definitionPath = (kind, name) => [...(kind === "tag" ? PATHS.tags : PATHS.
 const capitalised = (kind) => (kind === "tag" ? "Tag" : "Property");
 const channels = (n) => plural(n, "channel", "channels");
 const namesOf = (list) => list.map((channel) => channel.name);
-
-/** Refuse names that the server does not take in a request path. */
-function requirePathNames(names) {
-  if (names.some((name) => NOT_IN_PATHS.test(name))) {
-    throw new Error("Names with / or % can't be changed from this page; use the REST API.");
-  }
-}
 
 /** Return the selected channels that have the tag or the property. */
 function having(selection, kind, name) {
@@ -107,13 +98,11 @@ export function editSelection(edit, definition, value, selection) {
   const { name, owner } = definition;
   const problem = nothingToEdit(edit, name, selection);
   if (problem) throw new Error(problem);
-  requirePathNames([name]);
   const path = definitionPath(kind, name);
   const names = [...selection.keys()];
 
   if (removes) {
     const losing = namesOf(having(selection, kind, name));
-    requirePathNames(losing);
     return {
       title: `${title} ${name}`,
       action: title,
@@ -140,7 +129,6 @@ export function editSelection(edit, definition, value, selection) {
  * @returns {Promise<WriteSpec>}
  */
 export async function deleteDefinition({ kind, name }) {
-  requirePathNames([name]);
   // One count request, so that the dialog can say how many channels lose it.
   const params = new URLSearchParams(kind === "tag" ? { "~tag": name } : { [name]: "*" });
   const count = Number(await get(PATHS.count, params));
@@ -161,7 +149,6 @@ export async function deleteDefinition({ kind, name }) {
  * @returns {Promise<WriteSpec>}
  */
 export async function createDefinition(kind, name, owner) {
-  requirePathNames([name]);
   // Creating a name that exists replaces it, which removes it from every channel. The list on
   // the page may be out of date, so it is read again. Case is ignored, because the server does
   // not keep names apart that differ only in case: deleting one also removes the other from
