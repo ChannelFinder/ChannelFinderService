@@ -1,8 +1,20 @@
 {
   "mappings": {
+    "_meta": {
+      "cf_query_fields": 2
+    },
     "properties": {
       "name": {
-        "type": "keyword"
+        "type": "keyword",
+        "fields": {
+          "lc": {
+            "type": "keyword",
+            "normalizer": "lowercase"
+          },
+          "wc": {
+            "type": "wildcard"
+          }
+        }
       },
       "owner": {
         "type": "keyword"
@@ -14,13 +26,25 @@
         "type": "nested",
         "properties": {
           "name": {
-            "type": "keyword"
+            "type": "keyword",
+            "fields": {
+              "lc": {
+                "type": "keyword",
+                "normalizer": "lowercase"
+              }
+            }
           },
           "owner": {
             "type": "keyword"
           },
           "value": {
-            "type": "keyword"
+            "type": "keyword",
+            "fields": {
+              "lc": {
+                "type": "keyword",
+                "normalizer": "lowercase"
+              }
+            }
           }
         }
       },
@@ -28,7 +52,13 @@
         "type": "nested",
         "properties": {
           "name": {
-            "type": "keyword"
+            "type": "keyword",
+            "fields": {
+              "lc": {
+                "type": "keyword",
+                "normalizer": "lowercase"
+              }
+            }
           },
           "owner": {
             "type": "keyword"
