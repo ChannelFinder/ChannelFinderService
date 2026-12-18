@@ -53,7 +53,7 @@ final class ApiClient {
 
   /** Return the {@code Content-Type} header of the response to a GET, or null when it is absent. */
   String contentTypeOfGet(String pathAndQuery) {
-    return exchange(HttpMethod.GET, pathAndQuery, null, null)
+    return exchange(HttpMethod.GET, pathAndQuery, null, null, MediaType.ALL_VALUE)
         .getResponseHeaders()
         .getFirst(HttpHeaders.CONTENT_TYPE);
   }
@@ -75,18 +75,19 @@ final class ApiClient {
   }
 
   private Response send(HttpMethod method, String pathAndQuery, String json, String credentials) {
-    EntityExchangeResult<byte[]> result = exchange(method, pathAndQuery, json, credentials);
+    EntityExchangeResult<byte[]> result =
+        exchange(method, pathAndQuery, json, credentials, MediaType.APPLICATION_JSON_VALUE);
     byte[] body = result.getResponseBody();
     return new Response(
         result.getStatus().value(), body == null ? "" : new String(body, StandardCharsets.UTF_8));
   }
 
   private EntityExchangeResult<byte[]> exchange(
-      HttpMethod method, String pathAndQuery, String json, String credentials) {
+      HttpMethod method, String pathAndQuery, String json, String credentials, String accept) {
     RestTestClient.RequestBodySpec request =
         http.method(method)
             .uri(URI.create(root + encodeQuery(pathAndQuery)))
-            .header(HttpHeaders.ACCEPT, MediaType.APPLICATION_JSON_VALUE)
+            .header(HttpHeaders.ACCEPT, accept)
             .header(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE);
     if (credentials != null) {
       String[] userAndPassword = credentials.split(":", 2);

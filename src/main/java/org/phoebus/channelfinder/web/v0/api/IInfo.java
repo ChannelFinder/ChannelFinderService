@@ -5,6 +5,7 @@ import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import java.util.Map;
 import org.springframework.web.bind.annotation.GetMapping;
 
 public interface IInfo {
@@ -20,8 +21,8 @@ public interface IInfo {
         @ApiResponse(
             responseCode = "200",
             description = "ChannelFinder info",
-            content = @Content(schema = @Schema(implementation = String.class)))
+            content = @Content(schema = @Schema(implementation = Map.class)))
       })
   @GetMapping
-  String info();
+  Map<String, Object> info();
 }
