@@ -13,6 +13,7 @@ import java.util.stream.Collectors;
 import java.util.stream.StreamSupport;
 import org.phoebus.channelfinder.common.TextUtil;
 import org.phoebus.channelfinder.entity.Channel;
+import org.phoebus.channelfinder.entity.GroupCount;
 import org.phoebus.channelfinder.entity.Property;
 import org.phoebus.channelfinder.entity.SearchResult;
 import org.phoebus.channelfinder.entity.Tag;
@@ -69,6 +70,11 @@ public class ChannelService {
 
   public long queryCount(MultiValueMap<String, String> allRequestParams) {
     return channelRepository.count(allRequestParams);
+  }
+
+  public GroupCount queryCountByProperty(
+      String propertyName, MultiValueMap<String, String> allRequestParams) {
+    return channelRepository.countByPropertyValue(propertyName, allRequestParams);
   }
 
   public Channel read(String channelName) {

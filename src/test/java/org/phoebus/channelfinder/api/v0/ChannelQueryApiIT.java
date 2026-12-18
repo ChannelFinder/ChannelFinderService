@@ -282,4 +282,43 @@ class ChannelQueryApiIT extends ApiTestBase {
     assertEquals(List.of(DEF_UPPER, GHI), names(tracked.json().get("channels")));
     assertEquals(5, tracked.json().get("count").asLong());
   }
+
+  @Test
+  void countByPropertyGroupsEveryMatchingChannel() {
+    ApiClient.Response response = cf.get("/resources/channels/count/area");
+    assertEquals(200, response.status(), response.body());
+    assertEquals("area", response.json().get("property").asString());
+    assertEquals(5, response.json().get("channels").asLong());
+    assertEquals(4, response.json().get("withProperty").asLong());
+    assertEquals(0, response.json().get("other").asLong());
+    assertEquals(3, response.json().get("counts").size());
+    assertEquals(2, response.json().get("counts").get("north").asLong());
+    assertEquals(1, response.json().get("counts").get("South").asLong());
+    assertEquals(1, response.json().get("counts").get("south").asLong());
+  }
+
+  @Test
+  void countByPropertyAppliesTheQuery() {
+    ApiClient.Response response = cf.get("/resources/channels/count/pvStatus?~name=MNO*");
+    assertEquals(200, response.status(), response.body());
+    assertEquals(2, response.json().get("channels").asLong());
+    assertEquals(1, response.json().get("counts").get("Active").asLong());
+    assertEquals(1, response.json().get("counts").get("Inactive").asLong());
+
+    response = cf.get("/resources/channels/count/pvStatus?area=south");
+    assertEquals(2, response.json().get("channels").asLong());
+    assertEquals(1, response.json().get("withProperty").asLong());
+    assertEquals(1, response.json().get("counts").get("Active").asLong());
+  }
+
+  @Test
+  void countByPropertyLimitsTheNumberOfGroups() {
+    ApiClient.Response response = cf.get("/resources/channels/count/area?~size=1");
+    assertEquals(200, response.status(), response.body());
+    assertEquals(1, response.json().get("counts").size());
+    assertEquals(2, response.json().get("counts").get("north").asLong());
+    assertEquals(2, response.json().get("other").asLong());
+
+    assertEquals(400, cf.get("/resources/channels/count/area?~size=0").status());
+  }
 }
