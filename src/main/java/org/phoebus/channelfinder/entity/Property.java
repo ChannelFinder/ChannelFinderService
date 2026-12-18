@@ -198,7 +198,10 @@ public class Property {
    * @author Kunal Shroff
    */
   public abstract static class OnlyNameOwnerProperty {
-    @JsonIgnore private String value;
-    @JsonIgnore private List<Channel> channels;
+    @JsonIgnore
+    public abstract String getValue();
+
+    @JsonIgnore
+    public abstract List<Channel> getChannels();
   }
 }

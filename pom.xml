@@ -37,7 +37,7 @@
     <properties>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <spring.boot-version>4.1.2</spring.boot-version>
-        <elasticsearch.version>8.19.25</elasticsearch.version>
+        <elasticsearch.version>9.5.7</elasticsearch.version>
         <!-- Elasticsearch server started by the ITs; compose.yml keeps its own copy -->
         <elasticsearch.server.version>${elasticsearch.version}</elasticsearch.server.version>
         <skipITs>true</skipITs>
@@ -148,6 +148,10 @@
             <artifactId>spring-boot-restclient</artifactId>
         </dependency>
         <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-elasticsearch</artifactId>
+        </dependency>
+        <dependency>
             <groupId>org.springframework.data</groupId>
             <artifactId>spring-data-commons</artifactId>
         </dependency>
@@ -163,13 +167,13 @@
             <version>${elasticsearch.version}</version>
         </dependency>
         <dependency>
-            <groupId>org.elasticsearch.client</groupId>
-            <artifactId>elasticsearch-rest-client</artifactId>
+            <groupId>co.elastic.clients</groupId>
+            <artifactId>elasticsearch-rest5-client</artifactId>
             <version>${elasticsearch.version}</version>
         </dependency>
         <dependency>
-            <groupId>org.apache.httpcomponents</groupId>
-            <artifactId>httpcore</artifactId>
+            <groupId>org.apache.httpcomponents.core5</groupId>
+            <artifactId>httpcore5</artifactId>
         </dependency>
         <dependency>
             <groupId>tools.jackson.core</groupId>
@@ -177,10 +181,6 @@
         </dependency>
         <dependency>
             <groupId>tools.jackson.core</groupId>
-            <artifactId>jackson-databind</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>com.fasterxml.jackson.core</groupId>
             <artifactId>jackson-databind</artifactId>
         </dependency>
         <dependency>
@@ -504,12 +504,9 @@
                             <failOnWarning>true</failOnWarning>
                             <ignoreUnusedRuntime>true</ignoreUnusedRuntime>
                             <ignoredUsedUndeclaredDependencies>
-                                <!-- The Spring Boot BOM does not manage these. Their versions come from elasticsearch-rest-client, springdoc and JUnit. -->
-                                <ignoredUsedUndeclaredDependency>org.apache.httpcomponents:httpclient</ignoredUsedUndeclaredDependency>
+                                <!-- The Spring Boot BOM does not manage these. Their versions come from springdoc and JUnit. -->
                                 <ignoredUsedUndeclaredDependency>io.swagger.core.v3:swagger-annotations-jakarta</ignoredUsedUndeclaredDependency>
                                 <ignoredUsedUndeclaredDependency>org.opentest4j:opentest4j</ignoredUsedUndeclaredDependency>
-                                <!-- Declaring this would replace the httpclient that elasticsearch-rest-client brings in with an older one. -->
-                                <ignoredUsedUndeclaredDependency>org.apache.httpcomponents:httpasyncclient</ignoredUsedUndeclaredDependency>
                             </ignoredUsedUndeclaredDependencies>
                             <!-- Declared for what they bring in or for use at run time, not for their own classes. -->
                             <ignoredUnusedDeclaredDependencies>

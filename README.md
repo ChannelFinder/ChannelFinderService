@@ -41,19 +41,33 @@ ChannelFinder is a Spring Boot REST-style web service. The directory data is hel
 
 For using docker containers there is a barebones [docker compose file](./compose.yml).
 
+#### Upgrading an existing Elasticsearch 8 deployment
+
+Do not start the Elasticsearch 9.5.7 image directly on an 8.18.x data volume. Keep the existing
+`channelfinder-es-data` volume and follow [Elastic's major upgrade instructions](https://www.elastic.co/docs/deploy-manage/upgrade/prepare-to-upgrade):
+
+1. Stop ChannelFinder and take a verified Elasticsearch snapshot before changing the image.
+2. Start only Elasticsearch on the latest 8.19.x patch release with the existing volume. Verify that
+   the cluster and ChannelFinder indices are healthy, resolve any upgrade blockers, and take a fresh snapshot.
+3. Stop Elasticsearch, restore the image tag from `compose.yml` (9.5.7), and start Elasticsearch on
+   the same volume. Verify cluster health and the indices before starting the upgraded ChannelFinder.
+
+Do not use `docker compose down -v` during the upgrade: it removes the data volume. Fresh installations
+can use the supplied Compose file as-is. The same 8.19.x upgrade step applies to manual deployments.
+
 ### Manual Installation
 
 * Prerequisites
 
     * JDK 25
-    * Elastic version 8.18.x
+    * Elasticsearch 9.5.x (tested with 9.5.7)
     * **For authN/authZ using LDAP:** LDAP server, e.g. OpenLDAP
 
 #### Setup Elasticsearch
 
 Options:
 
-- Download and install elasticsearch (version 8.18.0)
+- Download and install Elasticsearch (version 9.5.7)
   from [elastic.com](https://www.elastic.co) following the instructions for
   your platform.
 - Install the elastic server from your distribution using a package manager.
@@ -143,7 +157,7 @@ The Elasticsearch version of the container is the `elasticsearch.server.version`
 the version of the Elasticsearch client. To test against another version, override it:
 
 ```bash
-./mvnw test-compile failsafe:integration-test failsafe:verify -DskipITs=false -Delasticsearch.server.version=8.19.0
+./mvnw test-compile failsafe:integration-test failsafe:verify -DskipITs=false -Delasticsearch.server.version=9.5.6
 ```
 
 `compose.yml` sets its own Elasticsearch image and does not follow this property.

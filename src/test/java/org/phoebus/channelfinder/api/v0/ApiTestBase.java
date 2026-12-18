@@ -50,7 +50,7 @@ abstract class ApiTestBase extends ElasticsearchTestBase {
 
   @BeforeEach
   void emptyIndicesAndConnect() throws IOException {
-    ElasticsearchClient client = elasticConfig.getSearchClient();
+    ElasticsearchClient client = elasticConfig.getElasticsearchClient();
     for (String index :
         new String[] {
           elasticConfig.getES_CHANNEL_INDEX(),

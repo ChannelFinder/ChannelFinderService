@@ -38,7 +38,8 @@ import org.springframework.util.MultiValueMap;
     properties = {
       "metrics.tags=testTag0, testTag1",
       "metrics.properties=testProperty0: value0, value1; testProperty1: value0, !*",
-      "metrics.updateInterval=1"
+      "metrics.updateInterval=1",
+      "management.endpoint.health.show-components=always"
     })
 @ContextConfiguration(classes = {ElasticConfig.class, MetricsService.class})
 class MetricsServiceIT extends ElasticsearchTestBase {
@@ -92,6 +93,14 @@ class MetricsServiceIT extends ElasticsearchTestBase {
     mockMvc
         .perform(get(METRICS_ENDPOINT + "/" + endpoint))
         .andExpect(jsonPath("$.measurements[0].value").value(expectedValue));
+  }
+
+  @Test
+  void elasticsearchHealthContributorReportsUp() throws Exception {
+    mockMvc
+        .perform(get("/actuator/health"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.components.elasticsearch.status").value("UP"));
   }
 
   @Test
