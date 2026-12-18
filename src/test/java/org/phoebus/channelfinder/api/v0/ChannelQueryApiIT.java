@@ -282,4 +282,22 @@ class ChannelQueryApiIT extends ApiTestBase {
     assertEquals(List.of(DEF_UPPER, GHI), names(tracked.json().get("channels")));
     assertEquals(5, tracked.json().get("count").asLong());
   }
+
+  @Test
+  void starMatchesEveryChannelThatHasTheProperty() {
+    assertEquals(List.of(DEF_UPPER, MNO_1, MNO_2), query("pvStatus=*"));
+    assertEquals(List.of(MNO_1), query("pvStatus=*&number=001&~name=MNO*"));
+    assertEquals(List.of(GHI, DEF_LOWER), query("pvStatus!=*"));
+  }
+
+  @Test
+  void starMatchesEveryChannelThatHasATag() {
+    assertEquals(List.of(MNO_1, MNO_2, DEF_LOWER), query("~tag=*"));
+  }
+
+  @Test
+  void starMatchesEveryChannelName() {
+    assertEquals(List.of(DEF_UPPER, GHI, MNO_1, MNO_2, DEF_LOWER), query("~name=*"));
+    assertEquals(List.of(DEF_UPPER, GHI, MNO_1, MNO_2, DEF_LOWER), query("~name=**"));
+  }
 }
