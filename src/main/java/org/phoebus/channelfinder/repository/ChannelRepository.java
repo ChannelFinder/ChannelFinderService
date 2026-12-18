@@ -614,7 +614,7 @@ public class ChannelRepository implements CrudRepository<Channel, String> {
       }
       switch (key) {
         case "~name":
-          addNameQuery(parameter, valueSplitPattern, boolQuery);
+          addNameQuery(parameter, valueSplitPattern, isNot, boolQuery);
           break;
         case "~tag":
           addTagsQuery(parameter, valueSplitPattern, isNot, boolQuery);
@@ -746,13 +746,18 @@ public class ChannelRepository implements CrudRepository<Channel, String> {
   private static void addNameQuery(
       Map.Entry<String, List<String>> parameter,
       String valueSplitPattern,
+      boolean isNot,
       BoolQuery.Builder boolQuery) {
     for (String value : parameter.getValue()) {
       DisMaxQuery.Builder nameQuery = new DisMaxQuery.Builder();
       for (String pattern : value.split(valueSplitPattern)) {
         nameQuery.queries(getSingleValueQuery("name", pattern.trim()));
       }
-      boolQuery.must(nameQuery.build()._toQuery());
+      if (isNot) {
+        boolQuery.mustNot(nameQuery.build()._toQuery());
+      } else {
+        boolQuery.must(nameQuery.build()._toQuery());
+      }
     }
   }
 
