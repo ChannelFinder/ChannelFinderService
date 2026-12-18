@@ -179,6 +179,12 @@ class ChannelQueryApiIT extends ApiTestBase {
     assertEquals(List.of(DEF_UPPER, DEF_LOWER), query("area!=north"));
   }
 
+  @ParameterizedTest
+  @ValueSource(strings = {"pvStatus!=Active,Unknown", "pvStatus!=Active&pvStatus!=Unknown"})
+  void negatedPropertyValuesExcludeChannelsThatHaveAnyOfThem(String query) {
+    assertEquals(List.of(MNO_2), query(query));
+  }
+
   @Test
   void negatedWildcardMatchesChannelsWithoutTheProperty() {
     assertEquals(List.of(GHI, DEF_LOWER), query("number!=*"));

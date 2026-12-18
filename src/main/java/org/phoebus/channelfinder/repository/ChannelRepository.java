@@ -633,36 +633,38 @@ public class ChannelRepository implements CrudRepository<Channel, String> {
           trackTotalHits = isTrackTotalHits(parameter, trackTotalHits);
           break;
         default:
-          DisMaxQuery.Builder propertyQuery =
-              calculatePropertiesQuery(parameter, valueSplitPattern, key, isNot);
-          boolQuery.must(propertyQuery.build()._toQuery());
+          boolQuery.must(calculatePropertiesQuery(parameter, valueSplitPattern, key, isNot));
           break;
       }
     }
     return new BuiltQuery(boolQuery, size, from, searchAfter, trackTotalHits);
   }
 
-  private static DisMaxQuery.Builder calculatePropertiesQuery(
+  private static Query calculatePropertiesQuery(
       Map.Entry<String, List<String>> parameter,
       String valueSplitPattern,
       String key,
       boolean isNot) {
-    DisMaxQuery.Builder propertyQuery = new DisMaxQuery.Builder();
+    List<Query> propertyQueries = new ArrayList<>();
     for (String value : parameter.getValue()) {
       for (String pattern : value.split(valueSplitPattern)) {
         BoolQuery bq;
         bq = calculatePropertyQuery(key, isNot, pattern);
-        addPropertyQuery(isNot, pattern, propertyQuery, bq);
+        addPropertyQuery(isNot, pattern, propertyQueries, bq);
       }
     }
-    return propertyQuery;
+    if (isNot) {
+      // The value has to differ from every given value, not only from one of them
+      return BoolQuery.of(b -> b.must(propertyQueries))._toQuery();
+    }
+    return DisMaxQuery.of(d -> d.queries(propertyQueries))._toQuery();
   }
 
   private static void addPropertyQuery(
-      boolean isNot, String pattern, DisMaxQuery.Builder propertyQuery, BoolQuery bq) {
+      boolean isNot, String pattern, List<Query> propertyQueries, BoolQuery bq) {
     if (isNot && pattern.trim().equals("*")) {
 
-      propertyQuery.queries(
+      propertyQueries.add(
           BoolQuery.of(
                   p ->
                       p.mustNot(
@@ -671,7 +673,7 @@ public class ChannelRepository implements CrudRepository<Channel, String> {
               ._toQuery());
     } else {
 
-      propertyQuery.queries(
+      propertyQueries.add(
           NestedQuery.of(n -> n.path("properties").query(bq._toQuery()))._toQuery());
     }
   }
