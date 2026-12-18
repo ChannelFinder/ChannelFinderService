@@ -1,5 +1,6 @@
 package org.phoebus.channelfinder.web.v0.controller;
 
+import java.util.Map;
 import org.phoebus.channelfinder.service.InfoService;
 import org.phoebus.channelfinder.web.v0.api.IInfo;
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
@@ -18,7 +19,7 @@ public class InfoController implements IInfo {
   }
 
   @Override
-  public String info() {
+  public Map<String, Object> info() {
     return infoService.info();
   }
 }
