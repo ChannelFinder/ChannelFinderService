@@ -36,8 +36,8 @@
     </developers>
     <properties>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-        <spring.boot-version>4.1.2</spring.boot-version>
-        <elasticsearch.version>8.19.25</elasticsearch.version>
+        <spring.boot-version>4.2.0</spring.boot-version>
+        <elasticsearch.version>8.19.26</elasticsearch.version>
         <!-- Elasticsearch server started by the ITs; compose.yml keeps its own copy -->
         <elasticsearch.server.version>${elasticsearch.version}</elasticsearch.server.version>
         <skipITs>true</skipITs>
@@ -289,7 +289,7 @@
         <dependency>
             <groupId>org.springdoc</groupId>
             <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
-            <version>3.2.0</version>
+            <version>3.3.0</version>
         </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>
@@ -408,7 +408,7 @@
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-surefire-plugin</artifactId>
-                <version>3.6.1</version>
+                <version>3.7.0</version>
             </plugin>
             <plugin>
               <artifactId>maven-resources-plugin</artifactId>
@@ -457,7 +457,7 @@
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-failsafe-plugin</artifactId>
-                <version>3.6.1</version>
+                <version>3.7.0</version>
                 <configuration>
                     <skipITs>${skipITs}</skipITs>
                     <!-- After `package` the project artifact is the repackaged jar, which keeps the classes under BOOT-INF. -->
@@ -596,7 +596,7 @@
             <plugin>
                 <groupId>io.github.git-commit-id</groupId>
                 <artifactId>git-commit-id-maven-plugin</artifactId>
-                <version>10.0.1</version>
+                <version>10.1.0</version>
                 <executions>
                     <execution>
                         <id>get-the-git-infos</id>
@@ -742,7 +742,7 @@
                 <dependency>
                     <groupId>com.microsoft.playwright</groupId>
                     <artifactId>playwright</artifactId>
-                    <version>1.65.1</version>
+                    <version>1.65.2</version>
                     <scope>test</scope>
                 </dependency>
             </dependencies>
