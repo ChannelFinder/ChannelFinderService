@@ -86,6 +86,18 @@ class ScrollApiIT extends ApiTestBase {
     assertEquals(List.of("ch4", "ch5"), names(second.get("channels")));
   }
 
+  @Test
+  void scrollAcceptsAStar() {
+    putChannels(channel("ch25", "admin"));
+
+    JsonNode first = scroll("?area=*&~size=3");
+    JsonNode second = scroll("/" + first.get("id").asString() + "?area=*&~size=3");
+
+    assertEquals(List.of("ch1", "ch2", "ch3"), names(first.get("channels")));
+    assertEquals(List.of("ch4", "ch5"), names(second.get("channels")));
+    assertEquals(List.of("ch25"), names(scroll("?area!=*").get("channels")));
+  }
+
   @ParameterizedTest(name = "{0}")
   @ValueSource(strings = {"~size=-1", "~from=-1"})
   void negativeSizeOrFromIsRejectedWith400(String query) {

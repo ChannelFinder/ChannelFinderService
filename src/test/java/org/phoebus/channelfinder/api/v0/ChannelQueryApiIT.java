@@ -13,6 +13,7 @@ import java.util.stream.IntStream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import tools.jackson.databind.node.ObjectNode;
 
@@ -281,5 +282,83 @@ class ChannelQueryApiIT extends ApiTestBase {
     assertEquals(200, tracked.status());
     assertEquals(List.of(DEF_UPPER, GHI), names(tracked.json().get("channels")));
     assertEquals(5, tracked.json().get("count").asLong());
+  }
+
+  @Test
+  void twoStarsMatchLikeOneExceptInANegatedProperty() {
+    assertEquals(List.of(DEF_UPPER, MNO_1, MNO_2), query("number=**"));
+    // Only `!=*` finds the channels without the property. With any other pattern the channel must
+    // have the property, and no value differs from `**`.
+    assertEquals(List.of(), query("number!=**"));
+  }
+
+  @Test
+  void starInAListOfPropertyValues() {
+    assertEquals(List.of(DEF_UPPER, MNO_1, MNO_2), query("number=002,*"));
+    assertEquals(List.of(), query("number!=002,*"));
+  }
+
+  @Test
+  void starMatchesEveryChannelThatHasATag() {
+    assertEquals(List.of(MNO_1, MNO_2, DEF_LOWER), query("~tag=*"));
+    assertEquals(List.of(MNO_1, MNO_2, DEF_LOWER), query("~tag=beam,*"));
+    assertEquals(List.of(DEF_UPPER, GHI), query("~tag!=*"));
+  }
+
+  @Test
+  void starMatchesEveryName() {
+    assertEquals(List.of(DEF_UPPER, GHI, MNO_1, MNO_2, DEF_LOWER), query("~name=*"));
+    assertEquals(List.of(DEF_UPPER, GHI, MNO_1, MNO_2, DEF_LOWER), query("~name=GHI:JKL,*"));
+    assertEquals(List.of(), query("~name!=*"));
+  }
+
+  @ParameterizedTest(name = "{0}")
+  @CsvSource({"number=*, 3", "number!=*, 2", "~tag=*, 3", "~tag!=*, 2", "~name=*, 5"})
+  void countAcceptsAStar(String query, String expected) {
+    assertEquals(expected, cf.get("/resources/channels/count?" + query).body());
+  }
+
+  @Test
+  void exactNameMatchesInAnyCase() {
+    assertEquals(List.of(DEF_UPPER), query("~name=def:001"));
+    assertEquals(List.of(DEF_LOWER), query("~name=DEF:003"));
+    assertEquals(List.of(DEF_UPPER, MNO_2), query("~name=mno:002,DEF:001"));
+    assertEquals(List.of(), query("~name=DEF:00"));
+  }
+
+  @Test
+  void exactPropertyNameAndValueMatchInAnyCase() {
+    assertEquals(List.of(DEF_UPPER, DEF_LOWER), query("area=SOUTH"));
+    assertEquals(List.of(DEF_UPPER, DEF_LOWER), query("AREA=south"));
+    assertEquals(List.of(MNO_1), query("area=north&pvstatus=active"));
+    // a channel without the property (GHI) does not match a negated value
+    assertEquals(List.of(DEF_UPPER, DEF_LOWER), query("area!=NORTH"));
+  }
+
+  @Test
+  void exactTagMatchesInAnyCase() {
+    assertEquals(List.of(MNO_2, DEF_LOWER), query("~tag=BEAM"));
+    assertEquals(List.of(DEF_UPPER, GHI, MNO_1), query("~tag!=Beam"));
+  }
+
+  @Test
+  void namePatternCanStartWithAWildcard() {
+    assertEquals(List.of(MNO_1, MNO_2), query("~name=*o:00*"));
+    assertEquals(List.of(DEF_UPPER, MNO_1), query("~name=*:001"));
+    assertEquals(List.of(DEF_UPPER, DEF_LOWER), query("~name=?EF:00?"));
+    assertEquals(List.of(), query("~name=*nothing*"));
+  }
+
+  @Test
+  void namePatternCanHaveAWildcardInTheMiddle() {
+    assertEquals(List.of(GHI), query("~name=g*:*L"));
+    assertEquals(List.of(MNO_1, MNO_2), query("~name=MNO*00?"));
+    assertEquals(List.of(DEF_UPPER, MNO_1, MNO_2), query("~name=mno:*,*f:001"));
+  }
+
+  @Test
+  void namePatternWithAWildcardCombinesWithProperties() {
+    assertEquals(List.of(MNO_1), query("~name=*:00*&pvStatus=Active&area=north"));
+    assertEquals(List.of(DEF_LOWER), query("~name=*:00?&pvStatus!=*"));
   }
 }
