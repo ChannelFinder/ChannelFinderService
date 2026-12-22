@@ -1,12 +1,16 @@
 package org.phoebus.channelfinder.repository;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Answers.RETURNS_DEEP_STUBS;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import co.elastic.clients.elasticsearch.ElasticsearchClient;
@@ -15,13 +19,19 @@ import co.elastic.clients.elasticsearch.core.BulkResponse;
 import co.elastic.clients.elasticsearch.core.SearchRequest;
 import co.elastic.clients.elasticsearch.core.bulk.BulkResponseItem;
 import co.elastic.clients.elasticsearch.core.bulk.OperationType;
+import co.elastic.clients.json.JsonpUtils;
+import co.elastic.clients.json.jackson.JacksonJsonpMapper;
 import java.io.IOException;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.phoebus.channelfinder.configuration.ElasticConfig;
@@ -30,6 +40,7 @@ import org.phoebus.channelfinder.entity.Channel;
 import org.phoebus.channelfinder.exceptions.BatchWriteException;
 import org.phoebus.channelfinder.exceptions.RepositoryException;
 import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.util.LinkedMultiValueMap;
 
 @ExtendWith(MockitoExtension.class)
 class ChannelRepositoryTest {
@@ -101,6 +112,54 @@ class ChannelRepositoryTest {
 
     assertEquals("Failed to index channels [refused]", e.getMessage());
     assertEquals(List.of(accepted), e.getWritten());
+  }
+
+  @ParameterizedTest(name = "{0}={1}")
+  @CsvSource(
+      delimiter = ' ',
+      value = {
+        "~name * name",
+        "~name ** name",
+        "~name a,* name",
+        "~name! * name",
+        "~tag * tags.name",
+        "~tag! * tags.name",
+        "area * properties.value",
+        "area ** properties.value",
+        "area north,* properties.value",
+        "area! ** properties.value"
+      })
+  void search_patternOfOnlyStars_sendsAnExistsQuery(String key, String pattern, String field)
+      throws IOException {
+    String query = sentQuery(key, pattern);
+
+    assertTrue(query.contains("{\"exists\":{\"field\":\"" + field + "\"}}"), query);
+    assertFalse(query.contains("\"value\":\"*"), query);
+  }
+
+  @ParameterizedTest(name = "{0}={1}")
+  @CsvSource(
+      delimiter = ' ',
+      value = {"~name a*", "~name *a*", "~name ?", "~name *?", "~tag b*", "area *north", "area ''"})
+  void search_anyOtherPattern_sendsAWildcardQuery(String key, String pattern) throws IOException {
+    String query = sentQuery(key, pattern);
+
+    assertFalse(query.contains("\"exists\""), query);
+    assertTrue(query.contains("\"value\":\"" + pattern + "\""), query);
+  }
+
+  /** The query that a search with one parameter sends to Elasticsearch, as JSON. */
+  private String sentQuery(String key, String pattern) throws IOException {
+    when(elasticConfig.getES_QUERY_SIZE()).thenReturn(CHUNK_SIZE);
+    when(elasticConfig.getES_MAX_RESULT_WINDOW_SIZE()).thenReturn(CHUNK_SIZE);
+    when(client.search(any(SearchRequest.class), eq(Channel.class)).hits().hits())
+        .thenReturn(List.of());
+
+    channelRepository.search(new LinkedMultiValueMap<>(Map.of(key, List.of(pattern))));
+
+    ArgumentCaptor<SearchRequest> request = ArgumentCaptor.forClass(SearchRequest.class);
+    verify(client, atLeastOnce()).search(request.capture(), eq(Channel.class));
+    return JsonpUtils.toJsonString(request.getValue().query(), new JacksonJsonpMapper());
   }
 
   /** Elasticsearch refuses the channel named "refused" and accepts the others. */
