@@ -9,6 +9,7 @@ import co.elastic.clients.elasticsearch._types.Result;
 import co.elastic.clients.elasticsearch._types.SortOptions;
 import co.elastic.clients.elasticsearch._types.query_dsl.BoolQuery;
 import co.elastic.clients.elasticsearch._types.query_dsl.DisMaxQuery;
+import co.elastic.clients.elasticsearch._types.query_dsl.ExistsQuery;
 import co.elastic.clients.elasticsearch._types.query_dsl.IdsQuery;
 import co.elastic.clients.elasticsearch._types.query_dsl.NestedQuery;
 import co.elastic.clients.elasticsearch._types.query_dsl.Query;
@@ -763,7 +764,16 @@ public class ChannelRepository implements CrudRepository<Channel, String> {
     }
   }
 
+  /**
+   * The query for one pattern on one field: a case-insensitive wildcard query.
+   *
+   * <p>A pattern of only {@code *} matches every document that has the field. An exists query finds
+   * the same documents without visiting every term of the field.
+   */
   private static Query getSingleValueQuery(String name, String pattern) {
+    if (!pattern.isEmpty() && pattern.chars().allMatch(c -> c == '*')) {
+      return ExistsQuery.of(e -> e.field(name))._toQuery();
+    }
     return WildcardQuery.of(w -> w.field(name).caseInsensitive(true).value(pattern))._toQuery();
   }
 
